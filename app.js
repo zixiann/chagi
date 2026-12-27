@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '13'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '14'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -813,7 +813,7 @@ function openMeet(id, iso) {
 const setMeetKind = v => { MF.kind = v; $$('#m-kind button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
 async function saveMeet() { const date = val('m-date'), title = val('m-title') || (MF.kind ? 'Church' : ''); if (!validDate(date)) return setErr('Pick a day.'); if (!title) return setErr('Say what it was.'); const map = readMap(val('m-map')); if (map === null) return setErr(MAPERR); const data = { date, title, map, place: val('m-place'), note: val('m-note'), kind: MF.kind }; if (MF.id) Object.assign(byId(S.meets, MF.id), data); else S.meets.push({ id: uid(), ...data }); await save('meets'); UI.mk = date.slice(0, 7); closeAll(); render(); toast('Saved'); }
 let KF = null;
-const typeChips = () => [...Object.keys(STYPE), ...ownTypes().map(x => x.id)].map(v => `<button class="chip ${KF.type === v ? 'on' : ''}" data-act="ktype" data-v="${v}">${esc(emo(v))} ${esc(typeName(v))}</button>`).join('') + '<button class="chip" data-act="ktnew" style="border-style:dashed">＋ New type</button>';
+const typeChips = () => [...Object.keys(STYPE), ...ownTypes().map(x => x.id)].sort((a, b) => (a === 'other') - (b === 'other') || typeName(a).localeCompare(typeName(b), 'en', { sensitivity: 'base', numeric: true })).map(v => `<button class="chip ${KF.type === v ? 'on' : ''}" data-act="ktype" data-v="${v}">${esc(emo(v))} ${esc(typeName(v))}</button>`).join('') + '<button class="chip" data-act="ktnew" style="border-style:dashed">＋ New type</button>';
 function openKey(id, iso) {
   const k = id ? byId(S.sched, id) : { title: '', type: 'event', who: 'her', start: iso || '', end: '', note: '', rep: '', days: [], time: '', till: '' }; if (!k) return; KF = { id, type: k.type, who: k.who, rep: k.rep || '', days: [...(k.days || [])], auto: !id };
   openSheet(head(id ? 'Edit event' : 'Add an event') + `<div class="f" style="margin-top:0">Whose is it?</div><div class="seg" id="k-who">${[['her', partner()], ['me', nameMe()], ['both', 'Both']].map(([v, l]) => `<button class="${k.who === v ? 'on' : ''}" data-act="kwho" data-v="${v}">${esc(l)}</button>`).join('')}</div>
