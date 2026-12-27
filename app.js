@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '9'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '10'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -33,7 +33,7 @@ const wdOf = s => new Date(dn(s) * DAY).getUTCDay();
 const shortDate = s => { const [y, m, d] = parts(s); return `${WD[wdOf(s)]} ${d} ${MON[m - 1]}${y !== new Date().getFullYear() ? ' ' + y : ''}`; };
 const longDate = s => { const [y, m, d] = parts(s); return `${d} ${MONTH[m - 1]} ${y}`; };
 const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && fromDn(dn(s)) === s;
-const inDays = n => n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 0 ? `in ${n} days` : n === -1 ? 'yesterday' : `${-n} days ago`;
+const inDays = n => n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 0 ? `In ${n} days` : n === -1 ? 'Yesterday' : `${-n} days ago`;
 function span(a, b) { // years, months, days between two dates
   let [y1, m1, d1] = parts(a), [y2, m2] = parts(b), months = (y2 - y1) * 12 + m2 - m1;
   const at = k => { const t = y1 * 12 + m1 - 1 + k; return mkDate(Math.floor(t / 12), t % 12 + 1, d1); };
@@ -168,9 +168,9 @@ function evTitle(ev, n) {
   if (ev.kind === 'mon') return n.nth ? `${ord(n.nth)} monthsary` : 'Our first day';
   return ev.name;
 }
-function evSub(ev, n) { const w = shortDate(n.date); if (n.left < 0) return `Since ${longDate(ev.date)}`; if (ev.kind === 'bday' && n.nth > 0) return `${w} · turning ${n.nth}`; if (!ev.auto && ev.rep === 'year' && n.nth > 0) return `${w} · ${pl(n.nth, 'year')}`; return w; }
+function evSub(ev, n) { const w = shortDate(n.date); if (n.left < 0) return `Since ${longDate(ev.date)}`; if (ev.kind === 'bday' && n.nth > 0) return `${w} · Turning ${n.nth}`; if (!ev.auto && ev.rep === 'year' && n.nth > 0) return `${w} · ${pl(n.nth, 'year')}`; return w; }
 const upcoming = () => events().map(ev => ({ ev, n: nextOf(ev) })).sort((a, b) => (a.n.left < 0) - (b.n.left < 0) || a.n.left - b.n.left);
-const cd = l => l === 0 ? '<span class="cd now"><b>Today</b></span>' : l === 1 ? '<span class="cd now"><b>Tomorrow</b></span>' : `<span class="cd"><b>${Math.abs(l).toLocaleString()}</b><small>${l < 0 ? (l === -1 ? 'day since' : 'days since') : 'days to go'}</small></span>`;
+const cd = l => l === 0 ? '<span class="cd now"><b>Today</b></span>' : l === 1 ? '<span class="cd now"><b>Tomorrow</b></span>' : `<span class="cd"><b>${Math.abs(l).toLocaleString()}</b><small>${l < 0 ? (l === -1 ? 'Day since' : 'Days since') : 'Days to go'}</small></span>`;
 const evRow = ({ ev, n }) => `<button class="tx" data-act="${ev.auto ? 'evauto' : 'evedit'}" data-id="${esc(ev.id)}"><span class="ic">${esc(ev.emoji)}</span><span class="m"><div class="t1">${esc(evTitle(ev, n))}</div><div class="t2">${esc(evSub(ev, n))}</div></span>${cd(n.left)}</button>`;
 function eventsOn(iso) { return events().filter(ev => { if (iso < ev.date) return false; if (ev.rep === 'none') return iso === ev.date; const n = nextOf(ev, iso); return n.left === 0 && (n.nth > 0 || ev.kind !== 'mon'); }); }
 
@@ -213,13 +213,13 @@ function vHome() {
   else {
     const n = dn(t) - dn(f), nx = L.filter(x => x.ev.auto && x.n.left >= 0)[0];
     const sh = d => { const [y, m, x] = parts(d); return `${x} ${MON[m - 1]} ${y}`; }, o = span(f, t), brief = [o.y && pl(o.y, 'yr'), o.m && pl(o.m, 'mth'), o.d && pl(o.d, 'day')].filter(Boolean).join(', ') || 'Day one'; top1 = nx && n >= 0 ? nx.ev.id : '';
-    hero = `<div class="duo"><button data-act="setup" class="dl"><em>${esc(emo('days'))}</em><small>${n < 0 ? 'From' : 'Since'} ${sh(f)}</small><b>${Math.abs(n).toLocaleString()}</b><span>${n < 0 ? 'days until our first day' : `${n === 1 ? 'day' : 'days'} together`}</span><i>${n < 0 ? 'Soon!' : brief}</i></button>${top1 ? `<button data-act="setup" class="dr"><em>${esc(nx.ev.emoji)}</em><small>${evTitle(nx.ev, nx.n)}</small><b>${nx.n.left || 'Today'}</b><span>${nx.n.left ? `${nx.n.left === 1 ? 'day' : 'days'} to go` : `Happy ${nx.ev.kind === 'ann' ? 'anniversary' : 'monthsary'}!`}</span><i>${shortDate(nx.n.date)}</i></button>` : ''}</div>`;
+    hero = `<div class="duo"><button data-act="setup" class="dl"><em>${esc(emo('days'))}</em><small>${n < 0 ? 'From' : 'Since'} ${sh(f)}</small><b>${Math.abs(n).toLocaleString()}</b><span>${n < 0 ? 'Days until our first day' : `${n === 1 ? 'Day' : 'Days'} together`}</span><i>${n < 0 ? 'Soon!' : brief}</i></button>${top1 ? `<button data-act="setup" class="dr"><em>${esc(nx.ev.emoji)}</em><small>${evTitle(nx.ev, nx.n)}</small><b>${nx.n.left || 'Today'}</b><span>${nx.n.left ? `${nx.n.left === 1 ? 'Day' : 'Days'} to go` : `Happy ${nx.ev.kind === 'ann' ? 'anniversary' : 'monthsary'}!`}</span><i>${shortDate(nx.n.date)}</i></button>` : ''}</div>`;
   }
   const pics = M.flatMap(d => d.photos.map(id => ({ id, d }))).slice(0, 8);
   const old = !s.lastBackup || Date.now() - s.lastBackup > 30 * DAY, big = S.dates.length + S.checks.length + S.wish.length >= 3;
   const has = p => p.dateId && byId(S.dates, p.dateId), plans = S.plans.filter(p => !has(p) || has(p).date >= t).sort((a, b) => ((has(a) || {}).date || '9') < ((has(b) || {}).date || '9') ? -1 : 1), ideas = S.ideas.filter(i => ideaState(i) === 'open'), wish = S.wish.filter(w => w.status === 'open' || w.status === 'bought'), nc = nextCheck(), cl = nc ? dn(nc) - dn(t) : null;
   const tab = (k, ic, name, sub, dot) => `<button class="htab ${UI.ht === k ? 'on' : ''}" data-act="hometab" data-v="${k}" aria-pressed="${UI.ht === k}"><span class="hic">${ic}</span><b>${name}</b><small>${esc(sub)}</small>${dot ? '<i class="hdot"></i>' : ''}</button>`;
-  const more = (n, k, v) => n > k ? `<div class="sub" style="padding:8px 0 2px">and ${n - k} more</div>` : '';
+  const more = (n, k, v) => n > k ? `<div class="sub" style="padding:8px 0 2px">And ${n - k} more</div>` : '';
   const overview = () => `${hero}
   ${rev.slice(0, 2).map(d => `<div class="banner"><div class="bt"><b>How was ${esc(d.title)}?</b>${shortDate(d.date)}${d.place ? ` · ${esc(d.place)}` : ''}<div class="acts"><button data-act="dedit" data-id="${d.id}">Rate it</button><button class="g" data-act="drev" data-id="${d.id}">Not now</button></div></div></div>`).join('')}
   ${!DEMO && old && big && Date.now() - (s.snooze || 0) > 7 * DAY ? `<div class="banner"><div class="bt"><b>${s.lastBackup ? 'It’s been a month since your last backup' : 'You haven’t backed up yet'}</b>Your phone holds the only copy.<div class="acts"><button data-act="backup">Back up now</button><button class="g" data-act="snooze">Later</button></div></div></div>` : ''}
@@ -227,7 +227,7 @@ function vHome() {
    ${[...plan.map(d => ({ left: dn(d.date) - dn(t), h: `<button class="tx" data-act="dopen" data-id="${d.id}"><span class="ic">💗</span><span class="m"><div class="t1">${esc(d.title)}</div><div class="t2">${esc(['Date', shortDate(d.date), d.place].filter(Boolean).join(' · '))}</div></span>${cd(dn(d.date) - dn(t))}</button>` })), ...S.meets.filter(m => m.date > t).map(m => ({ left: dn(m.date) - dn(t), h: meetRow(m) })), ...S.sched.filter(k => weekly(k) ? isOn(k, t) : endOf(k) >= t).map(k => ({ left: weekly(k) ? 0 : Math.max(0, dn(k.start) - dn(t)), h: keyRow(k) })), ...L.filter(x => x.n.left >= 0 && x.ev.id !== top1).map(x => ({ left: x.n.left, h: evRow(x) }))].sort((a, b) => a.left - b.left).slice(0, 6).map(x => x.h).join('') || (plan.length ? '' : '<div class="sub">Birthdays, trips, anything you’re counting down to.</div>')}
    <button class="btn ghost sm" style="margin-top:8px" data-act="evadd">＋ Add an important date</button></div>`;
   const dates = () => `<div class="card"><div class="card-h"><h3>This month</h3><button class="link" data-act="gomonth" data-v="${curMonth()}">Calendar</button></div>
-   <div style="font-weight:700;font-size:17px">Met on ${pl(metDays(curMonth()).size, 'day')}</div><div class="sub">${[M.length ? `${pl(M.length, 'date')}${avg(M) ? `, rated ${avg(M)} on average` : ''}` : 'No dates yet', lastMet() ? `last met ${lastMet() === t ? 'today' : inDays(dn(lastMet()) - dn(t))}` : ''].filter(Boolean).join(' · ')}</div>
+   <div style="font-weight:700;font-size:17px">Met on ${pl(metDays(curMonth()).size, 'day')}</div><div class="sub">${[M.length ? `${pl(M.length, 'date')}${avg(M) ? `, rated ${avg(M)} on average` : ''}` : 'No dates yet', lastMet() ? `Last met ${inDays(dn(lastMet()) - dn(t)).toLowerCase()}` : ''].filter(Boolean).join(' · ')}</div>
    ${pics.length ? `<div class="strip">${pics.map(p => `<button data-act="dopen" data-id="${p.d.id}" aria-label="${esc(p.d.title)}">${ph(p.id, p.d.title)}</button>`).join('')}</div>` : ''}</div>
   <div class="card"><div class="card-h"><h3>Planner</h3><button class="link" data-act="golist" data-v="plans">View all</button></div>
    ${plans.slice(0, 3).map(p => `<button class="tx" data-act="popen" data-id="${p.id}"><span class="ic">🖨️</span><span class="m"><div class="t1">${esc(p.title)}</div><div class="t2">${esc([has(p) ? shortDate(has(p).date) : 'Draft', dayCost(p.steps).sum ? costText(dayCost(p.steps).sum) : ''].filter(Boolean).join(' · '))}</div></span></button>`).join('') || '<div class="sub">Pick a mood and a budget, and get three dates to choose from.</div>'}${more(plans.length, 3)}
@@ -244,7 +244,7 @@ function vHome() {
   ${Store.mem && !DEMO ? '<div class="banner" style="background:var(--exp-bg);border-color:#F1CDC9"><div class="bt"><b>This browser isn’t letting 자기 save</b>Anything you add will be lost. Turn off Private Browsing, or open it from the home-screen icon.</div></div>' : ''}
   ${isIOS && !standalone() && !DEMO ? '<div class="banner"><div class="bt"><b>Add 자기 to your home screen first</b>In Safari, tap Share, then Add to Home Screen. Open it from there before you add anything, because Safari and the home-screen app keep separate data.</div></div>' : ''}
   ${recapCards()}
-  <div class="htabs">${tab('ov', '💌', 'Overview', f ? pl(Math.abs(dn(t) - dn(f)), 'day') : 'Start here', UI.ht !== 'ov' && rev.length)}${tab('dates', '💛', 'Dates', `${M.length} this month`)}${tab('care', '❤️‍🩹', 'TLC', cl === null ? 'No check-in yet' : `Check-in · ${cl < 0 ? 'due' : cl === 0 ? 'today' : cl + 'd'}`, UI.ht !== 'care' && cl !== null && cl <= 0)}</div>
+  <div class="htabs">${tab('ov', '💌', 'Overview', f ? pl(Math.abs(dn(t) - dn(f)), 'day') : 'Start here', UI.ht !== 'ov' && rev.length)}${tab('dates', '💛', 'Dates', `${M.length} this month`)}${tab('care', '❤️‍🩹', 'TLC', cl === null ? 'No check-in yet' : `Check-in · ${cl < 0 ? 'Due' : cl === 0 ? 'Today' : cl + 'd'}`, UI.ht !== 'care' && cl !== null && cl <= 0)}</div>
   ${{ ov: overview, dates, care }[UI.ht]()}`;
 }
 function vDays() {
@@ -282,7 +282,7 @@ function vCal() {
   }).join('');
   return `<h1>Calendar</h1><div class="mnav"><button data-act="mon" data-n="-1" aria-label="Previous month">‹</button><button class="mid" data-act="monnow">${monthLabel(mk)}</button><button data-act="mon" data-n="1" aria-label="Next month">›</button></div>
   <div class="card" style="padding:12px 10px"><div class="cal ${bars.length ? 'tall' : ''}">${Array.from({ length: 7 }, (_, i) => `<div class="wd">${WD[(i + ws) % 7]}</div>`).join('')}${lead ? `<div style="grid-column:span ${lead}"></div>` : ''}${cells}</div>${calKey(mk, L, cy)}</div>
-  <div class="row2 r3"><div class="stat tint"><div class="l">Days we met</div><div class="v">${met}</div><div class="s">${metRate(mk) ? `${metRate(mk)} a week` : 'dates included'}</div></div><div class="stat tint"><div class="l">Dates</div><div class="v">${done.length}</div><div class="s">${L.length - done.length ? `${L.length - done.length} planned` : 'this month'}</div></div><div class="stat tint"><div class="l">Rating</div><div class="v">${avg(done) || '–'}</div><div class="s">average</div></div></div>
+  <div class="row2 r3"><div class="stat tint"><div class="l">Days we met</div><div class="v">${met}</div><div class="s">${metRate(mk) ? `${metRate(mk)} a week` : 'Dates included'}</div></div><div class="stat tint"><div class="l">Dates</div><div class="v">${done.length}</div><div class="s">${L.length - done.length ? `${L.length - done.length} planned` : 'This month'}</div></div><div class="stat tint"><div class="l">Rating</div><div class="v">${avg(done) || '–'}</div><div class="s">Average</div></div></div>
   ${done.length ? `<button class="btn ghost sm" style="margin-top:12px" data-act="recap" data-v="${mk}">See ${MONTH[m - 1]}’s recap</button>` : ''}
   ${KS.length ? `<div class="dh">Events</div><div class="card list">${KS.map(k => keyRow(k)).join('')}</div>` : ''}${L.length ? `<div class="dh">Dates</div><div class="card list">${L.map(dateRow).join('')}</div>` : ''}${MT.length ? `<div class="dh">Other meet-ups</div><div class="card list">${MT.map(meetRow).join('')}</div>` : ''}${L.length || MT.length || KS.length ? '' : `<div class="empty">Nothing in ${MONTH[m - 1]} yet.<br>Tap a day to add something.</div>`}`;
 }
@@ -378,7 +378,7 @@ function viewDate(id) {
   const d = byId(S.dates, id); if (!d) return; const plan = isPlan(d), L = stopsOf(d).length > 1 ? stopsOf(d) : [];
   const words = k => [d[k] ? `<div class="why">${esc(d[k])}</div>` : '', ...said(L, k).map(x => `<div class="why"><small>${esc(x.title)}</small>${esc(x[k])}</div>`)].join('');
   openSheet(head(esc(d.title)) + `<div class="sub">${longDate(d.date)}${d.place ? ` · ${esc(d.place)}` : ''}${plan ? ` · ${inDays(dn(d.date) - dn(today()))}` : ''}</div>
-   ${d.rating ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><span style="zoom:1.5">${hearts(d.rating)}</span>${dayRating(L) ? `<b style="font-size:18px">${d.rating}</b><span class="sub">average of ${pl(L.filter(x => x.rating).length, 'stop')}</span>` : ''}</div>` : ''}
+   ${d.rating ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><span style="zoom:1.5">${hearts(d.rating)}</span>${dayRating(L) ? `<b style="font-size:18px">${d.rating}</b><span class="sub">Average of ${pl(L.filter(x => x.rating).length, 'stop')}</span>` : ''}</div>` : ''}
    ${daySummary(L, d.id) ? `<p style="font-size:15.5px;line-height:1.5;margin:10px 0 0">${esc(daySummary(L, d.id))}</p>` : ''}
    ${stopsOf(d).length > 1 ? `<div class="card"><div class="card-h"><h3>${plan ? 'The plan' : 'What we did'}</h3>${plan && planOf(d) ? `<button class="link" data-act="pedit" data-id="${planOf(d).id}">Edit plan</button>` : ''}</div>${stepsHtml(stopsOf(d))}${plan ? costLine(stopsOf(d)) : ''}</div>` : ''}
    ${d.photos.length ? `<div class="pgrid" style="margin-top:14px">${d.photos.map((p, i) => `<button data-act="pview" data-id="${d.id}" data-i="${i}" aria-label="Open photo ${i + 1}">${ph(p, d.title)}</button>`).join('')}</div>` : ''}
@@ -415,11 +415,11 @@ const STORES = [[/shopee/, 'Shopee'], [/lazada/, 'Lazada'], [/amazon/, 'Amazon']
 function storeFrom(url) { let h; try { h = new URL(url).hostname.toLowerCase().replace(/^www\.|^m\./, ''); } catch (e) { return ''; } for (const [re, n] of STORES) if (re.test(h)) return n; const p = h.split('.'), c = p.length > 2 && /^(com|co|org|net)$/.test(p[p.length - 2]) ? p[p.length - 3] : p[p.length - 2] || p[0]; return c ? c[0].toUpperCase() + c.slice(1) : ''; }
 const fixUrl = u => !u ? '' : /^https?:\/\//i.test(u) ? u : 'https://' + u;
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
-const occasion = w => { const ev = w.occ && events().find(e => e.id === w.occ); if (!ev) return null; const n = nextOf(ev); return n.left < 0 ? null : { ev, n, text: `${evTitle(ev, n).replace(/^(Her|His) /, m => m.toLowerCase())} ${n.left > 1 ? inDays(n.left) : inDays(n.left).toLowerCase()}` }; };
+const occasion = w => { const ev = w.occ && events().find(e => e.id === w.occ); if (!ev) return null; const n = nextOf(ev); return n.left < 0 ? null : { ev, n, text: `${evTitle(ev, n).replace(/^(Her|His) /, m => m.toLowerCase())} ${inDays(n.left).toLowerCase()}` }; };
 function wRow(w) {
   const st = wState(w), o = occasion(w); let sub, bar = '';
   if (st === 'wait') { const left = Math.ceil((w.readyAt - Date.now()) / DAY), p = Math.max(0, Math.min(1, (Date.now() - w.waitFrom) / Math.max(1, w.readyAt - w.waitFrom))); sub = `${pl(left, 'day')} left to think`; bar = `<div class="bar"><i style="width:${(p * 100).toFixed(0)}%"></i></div>`; }
-  else if (st === 'open') sub = o ? `For ${o.text}` : w.readyAt ? 'Ready to decide' : WKIND[w.kind][1](); else if (st === 'bought') sub = o ? `Bought · for ${o.text}` : 'Bought, not given yet'; else if (st === 'given') sub = `Given ${shortDate(w.givenOn)}`; else sub = 'Decided not to';
+  else if (st === 'open') sub = o ? `For ${o.text}` : w.readyAt ? 'Ready to decide' : WKIND[w.kind][1](); else if (st === 'bought') sub = o ? `Bought · For ${o.text}` : 'Bought, not given yet'; else if (st === 'given') sub = `Given ${shortDate(w.givenOn)}`; else sub = 'Decided not to';
   return `<button class="tx" data-act="wopen" data-id="${w.id}"><span class="ic">${w.photo ? `<img src="${esc(w.photo)}" alt="">` : WKIND[w.kind][0]}</span><span class="m"><div class="t1">${esc(w.name)}</div><div class="t2">${esc([sub, w.store].filter(Boolean).join(' · '))}</div>${bar}</span>${w.price ? `<span class="r">${money(w.paid || w.price)}</span>` : ''}</button>`;
 }
 function vWish() {
@@ -515,7 +515,7 @@ const hasCost = n => typeof n === 'number' && n >= 0;
 const costText = n => !hasCost(n) ? '' : n === 0 ? 'Free' : money(n).replace(/\.00$/, '');
 const readCost = t => { const v = String(t ?? '').replace(/[^0-9.]/g, ''); return v === '' || !Number.isFinite(parseFloat(v)) ? null : round2(parseFloat(v)); };
 const dayCost = st => ({ sum: round2(st.reduce((a, x) => a + (hasCost(x.cost) ? x.cost : 0), 0)), known: st.filter(x => hasCost(x.cost)).length, left: st.filter(x => !hasCost(x.cost)).length });
-function costLine(st) { const c = dayCost(st); if (!c.known) return ''; return `<div class="total"><span>Expected cost<small>${[c.sum ? `about ${costText(round2(c.sum / 2))} each` : '', c.left ? `${pl(c.left, 'stop')} without a cost` : ''].filter(Boolean).join(' · ') || 'for both of you'}</small></span><b>${c.sum ? costText(c.sum) : c.left ? '$0' : 'Free'}</b></div>`; }
+function costLine(st) { const c = dayCost(st); if (!c.known) return ''; return `<div class="total"><span>Expected cost<small>${[c.sum ? `About ${costText(round2(c.sum / 2))} each` : '', c.left ? `${pl(c.left, 'stop')} without a cost` : ''].filter(Boolean).join(' · ') || 'For both of you'}</small></span><b>${c.sum ? costText(c.sum) : c.left ? '$0' : 'Free'}</b></div>`; }
 const iRow = i => { const st = ideaState(i), d = i.dateId && byId(S.dates, i.dateId); return `<button class="tx" data-act="iopen" data-id="${i.id}"><span class="ic">${ICAT[i.cat][0]}</span><span class="m"><div class="t1">${esc(i.title)}</div><div class="t2">${esc([st === 'plan' ? `Planned for ${shortDate(d.date)}` : st === 'done' && d ? `Did it ${shortDate(d.date)}` : '', i.place, costText(i.cost)].filter(Boolean).join(' · ') || ICAT[i.cat][1])}</div></span>${st === 'done' && d ? hearts((stopsOf(d).find(x => x.ideaId === i.id) || {}).rating || d.rating) : ''}</button>`; };
 function vIdeas() {
   const F = S.ideas.filter(i => !UI.cat || i.cat === UI.cat), by = s => F.filter(i => ideaState(i) === s), o = by('open'), p = by('plan'), d = by('done'), used = Object.keys(ICAT).filter(k => S.ideas.some(i => i.cat === k));
@@ -564,12 +564,12 @@ function cycle() { // everything here is worked out from the start dates you log
 const cycEmo = () => emo('cyc');
 function cycMarks() { const C = cycle(), m = {}; if (!C.last || S.settings.cycCal === false) return m; C.L.forEach(c => { m[c.start] = 'log'; }); if (C.left >= 0) m[C.next] = 'est'; return m; }
 const cycWhen = C => C.left > 1 ? `in ${C.left} days` : C.left === 1 ? 'tomorrow' : C.left === 0 ? 'today' : `${pl(-C.left, 'day')} later than estimated`;
-function cycHero(C) { return C.last ? `<div class="hero" style="cursor:default"><div class="d" style="margin:0">Next period expected</div><div class="n" style="font-size:36px;letter-spacing:-1px;margin-top:4px">${C.use.length ? '' : '~ '}${shortDate(C.next)}</div><div class="y" style="margin-top:6px">${cycWhen(C)[0].toUpperCase() + cycWhen(C).slice(1)} · today is day ${C.day}</div>
+function cycHero(C) { return C.last ? `<div class="hero" style="cursor:default"><div class="d" style="margin:0">Next period expected</div><div class="n" style="font-size:36px;letter-spacing:-1px;margin-top:4px">${C.use.length ? '' : '~ '}${shortDate(C.next)}</div><div class="y" style="margin-top:6px">${cycWhen(C)[0].toUpperCase() + cycWhen(C).slice(1)} · Today is Day ${C.day}</div>
    <div class="nx wrap">${C.use.length > 1 && C.lo !== C.hi ? `<span>Could be any time from ${shortDate(addDays(C.last.start, C.lo))} to ${shortDate(addDays(C.last.start, C.hi))}</span>` : C.use.length ? `<span>Based on ${pl(C.use.length, 'cycle')} so far, so it may be off</span>` : '<span>Assumes 28 days until you log a second one</span>'}</div></div>` : ''; }
 function cycGaps(C) {
   const G = C.gaps.slice(-6).reverse(), reach = Math.max(4, ...G.filter(g => !g.odd).map(g => Math.abs(g.n - C.avg))), lastGap = C.use[C.use.length - 1], before = C.use.slice(0, -1), bavg = before.length ? Math.round(before.reduce((a, b) => a + b, 0) / before.length) : 0, diff = lastGap - bavg;
   // each row: how far that gap was from the average, which is the line down the middle
-  const gapRow = g => { const d = g.n - C.avg, at = Math.round(d / reach * 44), when = `${parts(g.from)[2]} ${MON[parts(g.from)[1] - 1]}`; return `<div class="gd"><span>${when}</span><div>${g.odd ? '<em>Left out</em>' : `${d ? `<i class="${d > 0 ? 'up' : 'dn'}" style="left:${50 + Math.min(at, 0)}%;width:${Math.abs(at)}%"></i>` : ''}<u class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}" style="left:${50 + at}%"></u>`}</div><b>${g.n}<small>${g.odd ? '' : d > 0 ? '+' + d : d < 0 ? '−' + -d : 'same'}</small></b></div>`; };
+  const gapRow = g => { const d = g.n - C.avg, at = Math.round(d / reach * 44), when = `${parts(g.from)[2]} ${MON[parts(g.from)[1] - 1]}`; return `<div class="gd"><span>${when}</span><div>${g.odd ? '<em>Left out</em>' : `${d ? `<i class="${d > 0 ? 'up' : 'dn'}" style="left:${50 + Math.min(at, 0)}%;width:${Math.abs(at)}%"></i>` : ''}<u class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}" style="left:${50 + at}%"></u>`}</div><b>${g.n}<small>${g.odd ? '' : d > 0 ? '+' + d : d < 0 ? '−' + -d : 'Same'}</small></b></div>`; };
   return C.use.length ? `<div class="card"><h3>Days between periods</h3><div class="st4"><span></span><small>Average</small><small>Shortest</small><small>Longest</small><span>Last 6</span><b>${C.avg}</b><b>${C.lo}</b><b>${C.hi}</b><span>All time</span><b>${C.all.avg}</b><b>${C.all.lo}</b><b>${C.all.hi}</b></div>
    <div class="gdh"><span></span><div><i>Shorter</i><i>Average</i><i>Longer</i></div></div>
    ${G.map(gapRow).join('')}
@@ -796,7 +796,7 @@ async function saveKey() {
   await save('sched'); if (start.slice(0, 7) > curMonth() || !w) UI.mk = start.slice(0, 7); closeAll(); render(); toast('Saved');
 }
 function viewKeyDay(id, iso) { // one day of something that repeats
-  const k = byId(S.sched, id); openSheet(head(esc(k.title)) + `<div class="sub">${shortDate(iso)}${hoursText(k) ? ` · ${hoursText(k)}` : ''}</div><div class="card"><div class="t1">${esc(rangeText(k))}</div><div class="sub">${esc([whoText(k.who), typeName(k.type), k.end ? `until ${shortDate(k.end)}` : ''].filter(Boolean).join(' · '))}</div>${k.note ? `<div class="why" style="margin-top:8px">${esc(k.note)}</div>` : ''}</div><button class="btn ghost" data-act="kskip" data-id="${id}" data-d="${iso}">Remove just this day</button><button class="btn ghost" style="margin-top:10px" data-act="kall" data-id="${id}">Edit every week</button>`);
+  const k = byId(S.sched, id); openSheet(head(esc(k.title)) + `<div class="sub">${shortDate(iso)}${hoursText(k) ? ` · ${hoursText(k)}` : ''}</div><div class="card"><div class="t1">${esc(rangeText(k))}</div><div class="sub">${esc([whoText(k.who), typeName(k.type), k.end ? `Until ${shortDate(k.end)}` : ''].filter(Boolean).join(' · '))}</div>${k.note ? `<div class="why" style="margin-top:8px">${esc(k.note)}</div>` : ''}</div><button class="btn ghost" data-act="kskip" data-id="${id}" data-d="${iso}">Remove just this day</button><button class="btn ghost" style="margin-top:10px" data-act="kall" data-id="${id}">Edit every week</button>`);
 }
 function openNewType() { openSheet(head('New type') + `<div class="row-e"><input class="in emoji" id="nt-e" value="🎉" autocomplete="off" aria-label="Emoji"><input class="in" id="nt-n" placeholder="e.g. Rehearsal, Shift, Match" autocomplete="off" aria-label="Name"></div><div class="err"></div><button class="btn" data-act="ntsave">Add type</button>`, 'ntsheet'); setTimeout(() => $('#nt-n')?.focus(), 280); }
 async function saveNewType() { const name = val('nt-n'); if (!name) return setErr('Give it a name.'); if ([...Object.values(STYPE), ...ownTypes().map(x => x.name)].some(n => n.toLowerCase() === name.toLowerCase())) return setErr('You already have that one.'); const x = { id: 't-' + uid(), emoji: oneEmoji(val('nt-e')) || '📌', name }; S.settings.types = [...ownTypes(), x]; await save('settings'); closeSheet($('.ntsheet')); KF.type = x.id; $('#k-type').innerHTML = typeChips(); dirty(); }
@@ -852,7 +852,7 @@ function openRecap(per) {
   const R = recap(per); if (!R.L.length) return toast('No dates to look back on yet');
   const pics = R.yr ? Array.from({ length: 12 }, (_, i) => favOf(`${per}-${pad(i + 1)}`)).filter(Boolean) : [...new Set([favOf(per), ...(R.best ? R.best.photos : []), ...R.L.flatMap(d => d.photos)].filter(Boolean))].slice(0, 6), mx = R.yr ? Math.max(...Array.from({ length: 12 }, (_, i) => R.L.filter(d => +d.date.slice(5, 7) === i + 1).length)) : 0;
   const cmp = R.diff === null || R.open ? '' : R.diff === 0 ? `Same as ${R.prevName}` : `${Math.abs(R.diff)} ${R.diff > 0 ? 'more' : 'fewer'} than ${R.prevName}`;
-  openSheet(head(`Our ${R.name}${R.open ? ' so far' : ''}`) + `<div class="rhero"><div><b>${R.L.length}</b><span>${R.L.length === 1 ? 'date' : 'dates'}</span></div><div><b>${R.avg || '–'}</b><span>average rating</span></div><div><b>${R.stops}</b><span>${R.stops === 1 ? 'thing' : 'things'} we did</span></div></div>${cmp ? `<p class="hint" style="text-align:center;margin-top:8px">${cmp}</p>` : ''}
+  openSheet(head(`Our ${R.name}${R.open ? ' so far' : ''}`) + `<div class="rhero"><div><b>${R.L.length}</b><span>${R.L.length === 1 ? 'Date' : 'Dates'}</span></div><div><b>${R.avg || '–'}</b><span>Average rating</span></div><div><b>${R.stops}</b><span>${R.stops === 1 ? 'Thing' : 'Things'} we did</span></div></div>${cmp ? `<p class="hint" style="text-align:center;margin-top:8px">${cmp}</p>` : ''}
    ${pics.length ? `<div class="pgrid" style="margin-top:14px">${pics.slice(0, pics.length > 3 && pics.length < 6 ? 3 : 12).map(p => `<span class="cell">${ph(p)}</span>`).join('')}</div>` : ''}
    ${R.best ? `<button class="card rbest" data-act="dopen" data-id="${R.best.id}"><small>Our best date</small><b>${esc(R.best.title)}</b><span class="sub">${shortDate(R.best.date)}${R.best.place ? ` · ${esc(R.best.place)}` : ''}</span><span style="display:flex;gap:8px;align-items:center;margin-top:4px">${hearts(R.best.rating)}<b style="font-size:14px">${R.best.rating}</b></span></button>` : ''}
    ${R.F.length ? `<div class="facts2">${R.F.slice(0, R.yr ? 10 : 6).map(f => `<div><span>${esc(f.e)}</span><b>${esc(f.big)}</b><small>${esc(f.sub)}</small></div>`).join('')}</div>` : ''}
@@ -861,7 +861,7 @@ function openRecap(per) {
    ${R.yr ? '' : `<div class="dh">Everything we did</div><div class="card list">${R.L.map(dateRow).join('')}</div>`}`);
 }
 function vRecaps() {
-  const { M, Y } = recapPeriods(), row = per => { const R = recap(per); return `<button class="tx" data-act="recap" data-v="${per}"><span class="ic">${R.yr ? '🎆' : R.L.some(d => d.photos.length) ? ph(favOf(per) || R.L.find(d => d.photos.length).photos[0]) : '💗'}</span><span class="m"><div class="t1">${R.name}${R.open ? ' so far' : ''}</div><div class="t2">${pl(R.L.length, 'date')}${R.L.length > 1 && R.most ? ' · mostly ' + esc(R.most.toLowerCase()) : R.best ? ' · ' + esc(R.best.title) : ''}</div></span>${R.avg ? hearts(R.avg) : ''}</button>`; };
+  const { M, Y } = recapPeriods(), row = per => { const R = recap(per); return `<button class="tx" data-act="recap" data-v="${per}"><span class="ic">${R.yr ? '🎆' : R.L.some(d => d.photos.length) ? ph(favOf(per) || R.L.find(d => d.photos.length).photos[0]) : '💗'}</span><span class="m"><div class="t1">${R.name}${R.open ? ' so far' : ''}</div><div class="t2">${pl(R.L.length, 'date')}${R.L.length > 1 && R.most ? ' · Mostly ' + esc(R.most.toLowerCase()) : R.best ? ' · ' + esc(R.best.title) : ''}</div></span>${R.avg ? hearts(R.avg) : ''}</button>`; };
   return `<h1 style="margin-top:0">Recaps</h1><div class="sub">A look back at every month and year. Last month’s also pops up on Home when a new month starts.</div>${Y.length ? Y.map(y => `<h2 class="yr">${y}</h2><div class="card list">${row(y)}${M.filter(m => m.startsWith(y)).map(row).join('')}</div>`).join('') : '<div class="empty">Log a few dates and your first recap will appear here.</div>'}`;
 }
 
@@ -881,10 +881,10 @@ async function saveSetup() {
   await save('settings', 'days'); closeAll(); render(); toast('Saved');
 }
 async function openSettings() {
-  const s = S.settings, n = (await Store.keys()).length; let used = ''; try { const e = await navigator.storage.estimate(); if (e.usage > 1e5) used = ` · about ${Math.max(1, Math.round(e.usage / 1048576))} MB used`; } catch (e) {}
+  const s = S.settings, n = (await Store.keys()).length; let used = ''; try { const e = await navigator.storage.estimate(); if (e.usage > 1e5) used = ` · About ${Math.max(1, Math.round(e.usage / 1048576))} MB used`; } catch (e) {}
   const row = (act, ic, t, sub, c = '') => `<button class="lrow ${c}" data-act="${act}"><span class="ic sm">${ic}</span><span>${t}${sub ? `<small>${sub}</small>` : ''}</span><i>›</i></button>`;
   openSheet(head('Settings') + `<div class="card list" style="margin-top:0">${row('setup', '💗', 'About us', s.first ? `Since ${longDate(s.first)}` : 'Names and first day')}${row('cset', '📩', 'Check-in schedule', `Every ${pl(every(), 'day')}`)}${row('emos', esc(emo('mon')), 'Calendar emojis and dots', 'Monthsary, exams, classes and more')}</div>
-   <div class="sec">Privacy</div><div class="card list">${row('lockset', '🔒', 'App lock', lockOn() ? `On · ${LOCK.cred ? 'Face ID or passcode' : 'passcode'}` : 'Off')}</div>
+   <div class="sec">Privacy</div><div class="card list">${row('lockset', '🔒', 'App lock', lockOn() ? `On · ${LOCK.cred ? 'Face ID or passcode' : 'Passcode'}` : 'Off')}</div>
    <div class="sec">Your data</div><div class="card list">${row('backup', '💾', 'Back up now', s.lastBackup ? `Last saved ${shortDate(isoOf(new Date(s.lastBackup)))}` : 'Never backed up')}${row('restore', '📂', 'Restore from a backup file')}${row('drive', '☁️', 'Google Drive backup', esc(drvState()))}</div>
    <label class="f" for="st-week">Calendar week starts on</label><select class="in" id="st-week"><option value="0" ${s.week ? '' : 'selected'}>Sunday</option><option value="1" ${s.week ? 'selected' : ''}>Monday</option></select>
    <div class="card list" style="margin-top:20px">${row('erase', '🗑️', 'Erase everything', '', 'red')}</div>
