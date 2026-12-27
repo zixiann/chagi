@@ -1,0 +1,109 @@
+/* 자기 backups to Google Drive.
+ *
+ * Everything that arrives here is already encrypted on the phone. This script only stores it,
+ * in a folder called "Chagi backups", and hands it back to an app that knows the password.
+ * It never opens, lists or changes anything else in your Drive.
+ *
+ * Set-up: paste this into a new project at script.google.com, run "setup" once and allow access,
+ * then Deploy > New deployment > Web app, with "Execute as: Me" and "Who has access: Anyone".
+ * Copy the web app link (it ends in /exec) into the app: Settings > Google Drive backup.
+ */
+const FOLDER = 'Chagi backups';
+const KEEP = 30; // daily copies to keep
+
+function setup() {
+  folders_();
+  console.log('Ready. Now choose Deploy > New deployment > Web app.');
+}
+
+function doGet() {
+  return out_({ ok: true, app: 'chagi-backup' });
+}
+
+function doPost(e) {
+  try {
+    const q = JSON.parse(e.postData.contents);
+    return out_({ ok: true, result: run_(q) });
+  } catch (err) {
+    return out_({ ok: false, error: String((err && err.message) || err) });
+  }
+}
+
+function run_(q) {
+  const P = PropertiesService.getScriptProperties();
+  if (q.action === 'hello') return { claimed: !!P.getProperty('auth'), salt: P.getProperty('salt') || '' };
+
+  if (q.action === 'claim') { // the first app to connect sets the password check; after that it can't be replaced from outside
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      if (P.getProperty('auth')) throw new Error('already-claimed');
+      if (!/^[\w-]{20,40}$/.test(q.salt || '') || !/^[\w-]{40,60}$/.test(q.token || '')) throw new Error('bad-request');
+      P.setProperties({ salt: q.salt, auth: hash_(q.token) });
+    } finally { lock.releaseLock(); }
+    return { claimed: true };
+  }
+
+  if (!P.getProperty('auth') || hash_(String(q.token || '')) !== P.getProperty('auth')) {
+    Utilities.sleep(800); // slows down guessing
+    throw new Error('wrong-password');
+  }
+
+  const F = folders_();
+  if (q.action === 'have') return names_(F.photos);
+  if (q.action === 'list') return names_(F.main, true).filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f.name)).sort((a, b) => (a.name < b.name ? 1 : -1));
+  if (q.action === 'load') return read_(F.main, day_(q.name));
+  if (q.action === 'getphoto') return read_(F.photos, id_(q.id));
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    if (q.action === 'photo') {
+      const id = id_(q.id);
+      if (!named_(F.photos, id).length) write_(F.photos, id, q.data);
+      return { saved: true };
+    }
+    if (q.action === 'save') {
+      const name = day_(q.name), old = named_(F.main, name);
+      write_(F.main, name, q.data); // the new copy is safely written before today's earlier one goes
+      old.forEach(f => f.setTrashed(true));
+      const all = names_(F.main).filter(n => /^\d{4}-\d{2}-\d{2}$/.test(n)).sort().reverse();
+      all.slice(KEEP).forEach(n => named_(F.main, n).forEach(f => f.setTrashed(true)));
+      return { saved: true, kept: Math.min(all.length, KEEP) };
+    }
+  } finally { lock.releaseLock(); }
+  throw new Error('unknown-action');
+}
+
+function folders_() {
+  const P = PropertiesService.getScriptProperties();
+  const get = (key, make) => {
+    const id = P.getProperty(key);
+    if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+    const f = make();
+    P.setProperty(key, f.getId());
+    return f;
+  };
+  const main = get('main', () => DriveApp.createFolder(FOLDER));
+  return { main: main, photos: get('photos', () => main.createFolder('photos')) };
+}
+function write_(folder, name, b64) { folder.createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'application/octet-stream', name)); }
+function read_(folder, name) {
+  const f = named_(folder, name)[0];
+  if (!f) throw new Error('not-found');
+  return Utilities.base64Encode(f.getBlob().getBytes());
+}
+function names_(folder, more) {
+  const it = folder.getFiles(), out = [];
+  while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) out.push(more ? { name: f.getName(), size: f.getSize() } : f.getName()); }
+  return out;
+}
+function named_(folder, name) { // files in the bin don't count
+  const it = folder.getFilesByName(name), out = [];
+  while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) out.push(f); }
+  return out;
+}
+function id_(s) { if (!/^[\w-]{1,64}$/.test(s || '')) throw new Error('bad-request'); return s; }
+function day_(s) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) throw new Error('bad-request'); return s; }
+function hash_(s) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s)); }
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

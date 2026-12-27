@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2';
+const APP_VERSION = '3';
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -878,10 +878,10 @@ async function openSettings() {
   const row = (act, ic, t, sub, c = '') => `<button class="lrow ${c}" data-act="${act}"><span class="ic sm">${ic}</span><span>${t}${sub ? `<small>${sub}</small>` : ''}</span><i>›</i></button>`;
   openSheet(head('Settings') + `<div class="card list" style="margin-top:0">${row('setup', '💗', 'About us', s.first ? `Since ${longDate(s.first)}` : 'Names and first day')}${row('cset', '📩', 'Check-in schedule', `Every ${pl(every(), 'day')}`)}${row('emos', esc(emo('mon')), 'Calendar emojis and dots', 'Monthsary, exams, classes and more')}</div>
    <div class="sec">Privacy</div><div class="card list">${row('lockset', '🔒', 'App lock', lockOn() ? `On · ${LOCK.cred ? 'Face ID or passcode' : 'passcode'}` : 'Off')}</div>
-   <div class="sec">Your data</div><div class="card list">${row('backup', '💾', 'Back up now', s.lastBackup ? `Last saved ${shortDate(isoOf(new Date(s.lastBackup)))}` : 'Never backed up')}${row('restore', '📂', 'Restore from a backup')}</div>
+   <div class="sec">Your data</div><div class="card list">${row('backup', '💾', 'Back up now', s.lastBackup ? `Last saved ${shortDate(isoOf(new Date(s.lastBackup)))}` : 'Never backed up')}${row('restore', '📂', 'Restore from a backup file')}${row('drive', '☁️', 'Google Drive backup', esc(drvState()))}</div>
    <label class="f" for="st-week">Calendar week starts on</label><select class="in" id="st-week"><option value="0" ${s.week ? '' : 'selected'}>Sunday</option><option value="1" ${s.week ? 'selected' : ''}>Monday</option></select>
    <div class="card list" style="margin-top:20px">${row('erase', '🗑️', 'Erase everything', '', 'red')}</div>
-   <p class="foot">${pl(n, 'photo')} on this phone${used}<br>Nothing is sent anywhere. 자기 ${APP_VERSION}</p>`);
+   <p class="foot">${pl(n, 'photo')} on this phone${used}<br>${DRV ? 'Only sent to your own Google Drive, encrypted.' : 'Nothing is sent anywhere.'} 자기 ${APP_VERSION}</p>`);
 }
 
 /* ---------- app lock: passcode, optional Face ID, privacy screen (from Pocketbook) ---------- */
@@ -1012,7 +1012,84 @@ async function doRestore() {
     toast('Restoring…'); await applyBackup(b); closeAll(); render(); toast('Backup restored'); }
   catch (e) { await ask('Couldn’t restore', (e.message || e.name) + '\nNothing on this phone was changed.', 'OK', false, ''); }
 }
-async function wipe(lockToo) { S = blank(); await Store.write(Object.keys(KEYS).map(k => [k, S[k]]), lockToo ? ['lock'] : []); await dropPhotos(await Store.keys()); if (lockToo) LOCK = null; }
+async function wipe(lockToo) { S = blank(); await Store.write(Object.keys(KEYS).map(k => [k, S[k]]), lockToo ? ['lock', 'drive'] : []); if (lockToo) DRV = null; await dropPhotos(await Store.keys()); if (lockToo) LOCK = null; }
+
+/* ---------- Google Drive backup ----------
+   Encrypted here, then stored by your own Google script (google-drive-script.txt). Your password makes two separate keys:
+   one that locks the data and never leaves this phone, and one that only proves to the script that it's you.
+   The daily copy holds everything except photos; each photo is sent once. */
+let DRV = null, drvBusy = false, drvNote = '';
+const drvSave = () => Store.write([['drive', DRV]]);
+const toB64 = buf => { const u = new Uint8Array(buf), out = []; for (let i = 0; i < u.length; i += 32766) out.push(btoa(String.fromCharCode.apply(null, u.subarray(i, i + 32766)))); return out.join(''); };
+const fromB64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+const DRV_URL = /^https:\/\/script\.google\.com\/(a\/)?(macros\/)([\w.-]+\/)?s\/[\w-]+\/exec$/;
+const DRV_ERR = { 'wrong-password': 'That password isn’t right.', 'not-found': 'That file isn’t in your Drive any more.', 'already-claimed': 'This script is already set up. Try again.', 'unknown-action': 'Your Google script is an older version.' };
+async function drvCall(body, url = DRV.url) {
+  let t; try { t = await (await fetch(url, { method: 'POST', body: JSON.stringify(body), redirect: 'follow', credentials: 'omit' })).text(); } catch (e) { throw new Error('Couldn’t reach Google. Check that you’re online and the link is right.'); }
+  let j; try { j = JSON.parse(t); } catch (e) { throw new Error('Google didn’t let the app in. In the script, check that “Who has access” is set to “Anyone”.'); }
+  if (!j.ok) throw new Error(DRV_ERR[j.error] || 'Google said: ' + String(j.error).slice(0, 160)); return j.result;
+}
+const drvAsk = (action, o = {}) => drvCall({ action, token: DRV.token, ...o });
+async function drvKeys(pw, salt) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']), bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(salt), iterations: 600000 }, base, 512);
+  return { key: await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']), token: b64(bits.slice(32)) };
+}
+const packPhoto = p => { const a = new Uint8Array(p.full), b = new Uint8Array(p.thumb), o = new Uint8Array(4 + a.length + b.length); new DataView(o.buffer).setUint32(0, a.length); o.set(a, 4); o.set(b, 4 + a.length); return o; };
+const openPhoto = buf => { const n = new DataView(buf).getUint32(0); return { full: buf.slice(4, 4 + n), thumb: buf.slice(4 + n) }; };
+const drvHasData = () => ['dates', 'days', 'wish', 'checks', 'ideas', 'extra', 'cycles', 'plans', 'about', 'pins', 'meets', 'sched'].some(k => S[k].length);
+const drvState = () => !DRV ? 'Off' : drvNote || (DRV.error ? 'Last try didn’t work' : DRV.on === false ? 'Paused' : DRV.last ? `Last saved ${isoOf(new Date(DRV.last)) === today() ? 'today' : shortDate(isoOf(new Date(DRV.last)))}` : 'Connected');
+const drvShow = t => { drvNote = t; const e = $('#dv-now'); if (e) e.textContent = drvState(); };
+async function drvBackup(manual) {
+  if (!DRV || drvBusy || !drvHasData()) return false; drvBusy = true; const me = DRV; DRV.tried = Date.now();
+  try {
+    drvShow('Backing up…'); const ids = usedPhotos(S), data = await seal(me.key, enc.encode(JSON.stringify({ app: 'Chagi', version: 1, exportedAt: new Date().toISOString(), data: S })));
+    if (manual || !me.sent) me.sent = Object.fromEntries((await drvAsk('have')).map(x => [x, 1]));
+    await drvAsk('save', { name: today(), data: toB64(data) });
+    const todo = ids.filter(x => !me.sent[x]); let n = 0;
+    for (const id of todo) { if (DRV !== me) return false; const p = await Store.get(id, 'photos'); n++; if (!p) continue; drvShow(`Sending photo ${n} of ${todo.length}`); await drvAsk('photo', { id, data: toB64(await seal(me.key, packPhoto(p))) }); me.sent[id] = 1; if (n % 5 === 0) await drvSave(); }
+    if (DRV !== me) return false; me.last = Date.now(); delete me.error; await drvSave(); S.settings.lastBackup = me.last; await save('settings'); if (manual) toast('Backed up to Google Drive'); return true;
+  } catch (e) { if (DRV === me) { me.error = e.message || String(e); await drvSave().catch(() => {}); if (manual) toast('Couldn’t back up'); } return false; }
+  finally { drvBusy = false; drvShow(''); drawDrive(); }
+}
+function drvAuto() { // about once a day, when the app is open and online
+  if (DEMO || !DRV || DRV.on === false || lockOpen || !navigator.onLine || (DRV.last && isoOf(new Date(DRV.last)) === today()) || (DRV.error && Date.now() - (DRV.tried || 0) < 3 * 36e5)) return; drvBackup(false);
+}
+function openDrive() { if (DEMO) return toast('Backups work in the real app, not in this preview'); openSheet(head('Google Drive backup') + '<div id="dv"></div>', 'dvsheet'); drawDrive(); }
+function drawDrive() {
+  const b = $('#dv'); if (!b || $('#dv-url')) return;
+  if (!DRV) { b.innerHTML = `<p class="hint" style="margin:0 2px;font-size:14px">Once a day, 자기 saves an encrypted copy to your own Google Drive. It’s locked with your password before it leaves this phone.</p><label class="f" for="dv-url">Your Google script link</label><input class="in" id="dv-url" placeholder="https://script.google.com/…/exec" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"><p class="hint">Set the script up once on a computer. The steps are at the top of google-drive-script.txt in your chagi repo on GitHub.</p><div class="err"></div><button class="btn" id="dv-go" data-act="dvnext">Next</button>`; return; }
+  b.innerHTML = `<div class="card" style="margin-top:0"><div class="sub">Status</div><div id="dv-now" style="font-size:18px;font-weight:700;margin-top:2px">${esc(drvState())}</div>${DRV.error ? `<div class="err" style="margin-top:6px">${esc(DRV.error)}</div>` : ''}</div>
+   <label class="tog"><input type="checkbox" id="dv-on" ${DRV.on === false ? '' : 'checked'}> Back up every day</label><p class="hint">It runs when you open 자기 online. The newest 30 days are kept in “Chagi backups” in your Drive.</p>
+   <button class="btn" data-act="dvnow">Back up now</button><button class="btn ghost" style="margin-top:10px" data-act="dvlist">Restore from Drive</button><button class="btn danger" data-act="dvoff">Disconnect</button>`;
+}
+async function drvNext() { // the script tells us whether this is a first set-up or a phone joining an existing one
+  const url = val('dv-url').replace(/\?.*$/, ''), go = $('#dv-go'); if (!DRV_URL.test(url)) return setErr('That doesn’t look right. The link starts with https://script.google.com and ends in /exec.');
+  go.disabled = true; go.textContent = 'Checking…'; let h; try { h = await drvCall({ action: 'hello' }, url); } catch (e) { go.disabled = false; go.textContent = 'Next'; return setErr(e.message); }
+  $('#dv').innerHTML = `<input type="hidden" id="dv-url" value="${esc(url)}"><p class="hint" style="margin:0 2px;font-size:14px">${h.claimed ? 'You’ve set this up before. Type the same backup password.' : 'Choose a password for your backups. You’ll need it to restore on a new phone.'}</p><label class="f" for="dv-pw">Backup password</label><input class="in" type="password" id="dv-pw" autocomplete="off">${h.claimed ? '' : '<label class="f" for="dv-pw2">Type it again</label><input class="in" type="password" id="dv-pw2" autocomplete="off"><p class="hint">Nobody can recover this for you. Without it, your backups can’t be opened, so save it in your password manager.</p>'}<div class="err"></div><button class="btn" id="dv-go" data-act="dvjoin" data-salt="${esc(h.claimed ? h.salt : '')}">Connect</button>`;
+}
+async function drvJoin(el) {
+  const url = val('dv-url'), pw = $('#dv-pw').value, old = el.dataset.salt, two = $('#dv-pw2'); if (!old && pw.length < 10) return setErr('Use at least 10 characters.'); if (two && pw !== two.value) return setErr('Those don’t match.'); if (!pw) return setErr('Type your password.');
+  el.disabled = true; el.textContent = 'Connecting…';
+  try { const salt = old || b64(crypto.getRandomValues(new Uint8Array(16))), k = await drvKeys(pw, salt); if (!old) await drvCall({ action: 'claim', salt, token: k.token }, url); const have = await drvCall({ action: 'have', token: k.token }, url); DRV = { url, token: k.token, key: k.key, on: true, sent: Object.fromEntries(have.map(x => [x, 1])) }; await drvSave(); }
+  catch (e) { DRV = null; el.disabled = false; el.textContent = 'Connect'; return setErr(e.message); }
+  $('#dv').innerHTML = ''; drawDrive(); if (old && !drvHasData()) { toast('Connected'); return drvList(); } toast('Connected'); drvBackup(true); render();
+}
+async function drvList() {
+  toast('Looking in your Drive…'); let L; try { L = await drvAsk('list'); } catch (e) { return ask('Couldn’t look in your Drive', e.message, 'OK', false, ''); }
+  openSheet(head('Restore from Drive') + (L.length ? `<p class="hint" style="margin:0 2px 10px">Pick a day. What’s on this phone will be replaced.</p><div class="card list" style="margin-top:0">${L.map(x => `<button class="lrow" data-act="dvget" data-v="${esc(x.name)}"><span>${shortDate(x.name)}<small>${Math.max(1, Math.round(x.size / 1024))} KB, photos not included</small></span><i>›</i></button>`).join('')}</div>` : '<div class="empty">No backups in your Drive yet.</div>'), 'dvlist');
+}
+async function drvRestore(name) {
+  if (drvBusy) return toast('Wait for the backup to finish first'); drvBusy = true;
+  try {
+    let raw; try { raw = JSON.parse(new TextDecoder().decode(await unseal(DRV.key, fromB64(await drvAsk('load', { name }))))); } catch (e) { throw e.name === 'OperationError' ? new Error('That backup couldn’t be unlocked.') : e; }
+    const data = cleanData(raw.data || {}), local = new Set(await Store.keys()), have = new Set(await drvAsk('have')), all = usedPhotos(data), ids = all.filter(x => local.has(x) || have.has(x)), miss = all.length - ids.length;
+    if (!await ask('Replace what’s on this phone?', `Backup from ${longDate(name)}:\n${pl(data.dates.length, 'date')}, ${pl(ids.length, 'photo')}, ${pl(data.checks.length, 'check-in')}, ${pl(data.wish.length, 'wishlist item')}.${miss ? `\n\n${pl(miss, 'photo')} hadn’t finished uploading and can’t be restored.` : ''}\n\nEverything in 자기 now will be replaced.`, 'Restore', drvHasData())) return;
+    const box = $('.dvlist .panel'); let n = 0, cur = null; const step = () => { if (box) box.innerHTML = `<div class="grab"></div><div class="empty" style="font-size:16px">Restoring… ${ids.length ? `photo ${Math.min(n, ids.length)} of ${ids.length}` : ''}<br><small>Keep 자기 open until it’s done.</small></div>`; }; step();
+    const get = async id => { if (cur && cur.id === id) return cur.p; n++; step(); cur = { id, p: local.has(id) ? await Store.get(id, 'photos') : openPhoto(await unseal(DRV.key, fromB64(await drvAsk('getphoto', { id })))) }; return cur.p; };
+    await applyBackup({ data, photos: ids.map(id => ({ id, full: [id, 'full'], thumb: [id, 'thumb'] })), part: async ([id, k]) => (await get(id))[k] }); closeAll(); go('home', { ht: 'ov' }); toast('Restored from Google Drive');
+  } catch (e) { closeSheet($('.dvlist')); await ask('Couldn’t restore', (e.message || e.name) + '\nNothing on this phone was changed.', 'OK', false, ''); }
+  finally { drvBusy = false; }
+}
 
 /* ---------- what each button does ---------- */
 const swap = fn => { closeAll(); after(fn); };
@@ -1063,7 +1140,7 @@ const A = {
   pinview: el => { const L = pinsShown().filter(p => p.photo), i = L.findIndex(p => p.id === el.dataset.id); openViewer(L.map(p => ({ id: p.photo, title: p.title || PTAG[p.tag][1], sub: PTAG[p.tag][1] })), Math.max(0, i)); }, pinfav: async el => { const p = byId(S.pins, el.dataset.id); p.fav = !p.fav; await save('pins'); closeAll(); render(); }, pindel: async el => { const p = byId(S.pins, el.dataset.id); if (!await ask('Delete this?', 'This can’t be undone. Your phone’s own photos aren’t touched.', 'Delete', true)) return; S.pins = S.pins.filter(x => x !== p); if (UI.pt && !pinsShown().length) UI.pt = ''; await save('pins'); if (p.photo) await dropPhotos([p.photo]); closeAll(); render(); },
   pinset: openPinSet, pinsetsave: async () => { S.settings.pinName = val('ps-name'); S.settings.pinLock = $('#ps-lock').checked; await save('settings'); closeAll(); render(); toast('Saved'); },
   lockset: () => { if (!window.isSecureContext) return toast('App lock needs the https link'); swap(() => openLockSet()); }, lklen: el => { LS.len = +el.dataset.v; drawLockSet(); }, lknext: lockNext, lockchange: async () => { if (await checkPin('Change passcode')) swap(() => openLockSet(true)); }, lockoff: async () => { if (await checkPin('Turn off app lock')) { LOCK = null; await Store.write([], ['lock']); closeAll(); render(); toast('App lock is off'); } },
-  backup: () => { if (DEMO) return openBackup(); swap(openBackup); }, bgo: () => { const a = $('#b-pw').value, b = $('#b-pw2').value; if (a.length < 8) return setErr('Use at least 8 characters.'); if (a !== b) return setErr('Those don’t match.'); makeBackup(a); }, bopen: async () => { if (await ask('Save without a password?', 'Anyone who gets the file can read your notes and see your photos.', 'Save without a password')) makeBackup(''); }, restore: doRestore,
+  backup: () => { if (DEMO) return openBackup(); swap(openBackup); }, bgo: () => { const a = $('#b-pw').value, b = $('#b-pw2').value; if (a.length < 8) return setErr('Use at least 8 characters.'); if (a !== b) return setErr('Those don’t match.'); makeBackup(a); }, bopen: async () => { if (await ask('Save without a password?', 'Anyone who gets the file can read your notes and see your photos.', 'Save without a password')) makeBackup(''); }, restore: doRestore, drive: () => { if (DEMO) return openDrive(); swap(openDrive); }, dvnext: drvNext, dvjoin: drvJoin, dvnow: () => { if (!drvHasData()) return toast('Nothing to back up yet'); drvBackup(true); }, dvlist: drvList, dvget: el => drvRestore(el.dataset.v), dvoff: async () => { if (!await ask('Disconnect Google Drive?', 'Daily backups will stop. The copies already in your Drive stay there. To reconnect, you’ll need the script link and your backup password.', 'Disconnect', true)) return; DRV = null; await Store.write([], ['drive']); drawDrive(); render(); },
   erase: async () => { if (!await ask('Erase everything?', 'All your dates, meet-ups, events, photos, check-ins, plans, notes, cycle history, moodboard, wishlist and ideas on this phone will be deleted. Make a backup first if you might want them.', 'Erase everything', true)) return; await wipe(false); closeAll(); go('home'); after(() => openSetup(true)); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled || lockOpen) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); Promise.resolve(f(el)).catch(err => { console.error(err); }); } });
@@ -1073,6 +1150,7 @@ document.addEventListener('change', async e => {
   if (el.dataset.cyc) { S.settings[el.dataset.cyc] = el.checked; await save('settings'); } else if (el.id === 'd-date') datePlan(); else if (el.id === 'k-start') drawKDays(); else if (el.id === 'p-date') showClash('p-clash', el.value); else if (el.id === 'w-wait') { WF.wt = true; wHint(); } else if (el.id === 'w-url') { if (!val('w-store') && el.value.trim()) $('#w-store').value = storeFrom(fixUrl(el.value.trim())); }
   else if (el.id === 'c-date') { if (!CF.touched && validDate(el.value)) $('#c-next').value = addDays(el.value, every()); checkNx(); } else if (el.id === 'c-next') CF.touched = true; else if (el.id === 'c-counts') checkNx();
   else if (el.id === 'cs-every') { $('#cs-cw').hidden = el.value !== '0'; if (+el.value && lastCheck()) { $('#cs-next').value = addDays(lastCheck(), +el.value); } }
+  else if (el.id === 'dv-on') { DRV.on = el.checked; await drvSave(); toast(el.checked ? 'Daily backups on' : 'Daily backups paused'); }
   else if (el.id === 'st-week') { S.settings.week = +el.value; await save('settings'); render(); }
   else if (el.id === 'lk-after') { LOCK.after = +el.value; await lockSave(); toast('Saved'); } else if (el.id === 'lk-face') { if (el.checked) { try { await faceIdSetup(); toast('Face ID is on'); } catch (x) { el.checked = false; toast('Face ID couldn’t be set up'); } } else { delete LOCK.cred; await lockSave(); toast('Face ID is off'); } }
   else if (el.dataset.agree) { const c = byId(S.checks, el.dataset.agree); c.agreed[+el.dataset.i].done = el.checked; await save('checks'); if (el.closest('.ov')) el.closest('.wq').classList.toggle('done', el.checked); setTimeout(render, el.closest('.ov') ? 0 : 350); }
@@ -1082,10 +1160,11 @@ document.addEventListener('keydown', e => { if (lockOpen) { if (/^\d$/.test(e.ke
 /* ---------- start ---------- */
 (async () => {
   await Store.init();
-  try { const vals = await Promise.all(Object.keys(KEYS).map(k => Store.get(k))); Object.keys(KEYS).forEach((k, i) => { if (vals[i] !== undefined) S[k] = vals[i]; }); LOCK = await Store.get('lock') || null; }
+  try { const vals = await Promise.all(Object.keys(KEYS).map(k => Store.get(k))); Object.keys(KEYS).forEach((k, i) => { if (vals[i] !== undefined) S[k] = vals[i]; }); LOCK = await Store.get('lock') || null; DRV = await Store.get('drive') || null; }
   catch (e) { $('#view').innerHTML = '<div class="empty">자기 couldn’t read its data. Close it fully and open it again.</div>'; return; }
   if (DEMO) await window.DEMO_SEED();
   sortDates(); if (lockOn()) await showLock(); render();
   if (!S.settings.onboarded && !S.dates.length && !(isIOS && !standalone())) setTimeout(() => openSetup(true), 350);
+  setTimeout(drvAuto, 3000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(drvAuto, 1500); });
   if (!DEMO && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 })();
