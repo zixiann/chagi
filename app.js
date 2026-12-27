@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '8'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '9'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -204,7 +204,7 @@ function checkCard() {
    ${op ? `<div class="sub" style="margin-top:8px">${pl(op, 'thing')} you agreed on still open</div>` : ''}
    <div class="row-e" style="margin-top:12px"><button class="btn ghost sm" data-act="cadd">＋ New check-in</button><button class="btn ghost sm" data-act="cset">${n ? 'Change next' : 'Set next'}</button></div></div>`;
 }
-function cyCard() { const C = cycle(); if (S.settings.cycHome === false) return ''; if (!C.last) return `<div class="card"><div class="card-h"><h3>${esc(pos(partner()) + ' cycle')}</h3></div><div class="sub">Log the first day and get an estimate of the next one.</div><button class="btn ghost sm" style="margin-top:10px" data-act="cyadd">＋ Log a period</button></div>`; return cycHero(C, true) + cycGaps(C); }
+function cyCard() { const C = cycle(); if (S.settings.cycHome === false) return ''; if (!C.last) return `<div class="card"><div class="card-h"><h3>${esc(pos(partner()) + ' cycle')}</h3></div><div class="sub">Log the first day and get an estimate of the next one.</div><button class="btn ghost sm" style="margin-top:10px" data-act="cyadd">＋ Log a period</button></div>`; return `<div class="card"><div class="card-h"><h3>${esc(pos(partner()) + ' cycle')}</h3><button class="link" data-act="golist" data-v="cycle">Open</button></div><div style="font-weight:700;font-size:20px">${C.use.length ? '' : '~ '}${shortDate(C.next)}</div><div class="sub">${C.left < 0 ? `Next period is ${cycWhen(C)}` : `Next period expected ${cycWhen(C)}`}</div></div>`; }
 function vHome() {
   const s = S.settings, t = today(), f = s.first, L = upcoming(), rev = toReview(), plan = S.dates.filter(d => isPlan(d) || (d.date === t && d.planned && !d.reviewed && !d.rating)).sort((a, b) => a.date < b.date ? -1 : 1), M = monthDates(curMonth()).filter(d => !isPlan(d));
   const names = `${nameMe()} & ${partner()}`;
@@ -564,8 +564,7 @@ function cycle() { // everything here is worked out from the start dates you log
 const cycEmo = () => emo('cyc');
 function cycMarks() { const C = cycle(), m = {}; if (!C.last || S.settings.cycCal === false) return m; C.L.forEach(c => { m[c.start] = 'log'; }); if (C.left >= 0) m[C.next] = 'est'; return m; }
 const cycWhen = C => C.left > 1 ? `in ${C.left} days` : C.left === 1 ? 'tomorrow' : C.left === 0 ? 'today' : `${pl(-C.left, 'day')} later than estimated`;
-// These two cards are shared by the cycle page and the Home tab.
-function cycHero(C, open) { return C.last ? `<div class="hero" style="cursor:default">${open ? '<div class="card-h"><div class="d" style="margin:0">Next period expected</div><button class="link" data-act="golist" data-v="cycle">Open</button></div>' : '<div class="d" style="margin:0">Next period expected</div>'}<div class="n" style="font-size:36px;letter-spacing:-1px;margin-top:4px">${C.use.length ? '' : '~ '}${shortDate(C.next)}</div><div class="y" style="margin-top:6px">${cycWhen(C)[0].toUpperCase() + cycWhen(C).slice(1)} · today is day ${C.day}</div>
+function cycHero(C) { return C.last ? `<div class="hero" style="cursor:default"><div class="d" style="margin:0">Next period expected</div><div class="n" style="font-size:36px;letter-spacing:-1px;margin-top:4px">${C.use.length ? '' : '~ '}${shortDate(C.next)}</div><div class="y" style="margin-top:6px">${cycWhen(C)[0].toUpperCase() + cycWhen(C).slice(1)} · today is day ${C.day}</div>
    <div class="nx wrap">${C.use.length > 1 && C.lo !== C.hi ? `<span>Could be any time from ${shortDate(addDays(C.last.start, C.lo))} to ${shortDate(addDays(C.last.start, C.hi))}</span>` : C.use.length ? `<span>Based on ${pl(C.use.length, 'cycle')} so far, so it may be off</span>` : '<span>Assumes 28 days until you log a second one</span>'}</div></div>` : ''; }
 function cycGaps(C) {
   const G = C.gaps.slice(-6).reverse(), reach = Math.max(4, ...G.filter(g => !g.odd).map(g => Math.abs(g.n - C.avg))), lastGap = C.use[C.use.length - 1], before = C.use.slice(0, -1), bavg = before.length ? Math.round(before.reduce((a, b) => a + b, 0) / before.length) : 0, diff = lastGap - bavg;
