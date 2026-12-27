@@ -1,0 +1,3 @@
+# Never upload your own data
+*.chagi
+*.json
