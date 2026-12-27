@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '16'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '17'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -221,6 +221,7 @@ function vHome() {
   const tab = (k, ic, name, sub, dot) => `<button class="htab ${UI.ht === k ? 'on' : ''}" data-act="hometab" data-v="${k}" aria-pressed="${UI.ht === k}"><span class="hic">${ic}</span><b>${name}</b><small>${esc(sub)}</small>${dot ? '<i class="hdot"></i>' : ''}</button>`;
   const more = (n, k, v) => n > k ? `<div class="sub" style="padding:8px 0 2px">And ${n - k} more</div>` : '';
   const overview = () => `${hero}
+  ${tagCard()}
   ${rev.slice(0, 2).map(d => `<div class="banner"><div class="bt"><b>How was ${esc(d.title)}?</b>${shortDate(d.date)}${d.place ? ` · ${esc(d.place)}` : ''}<div class="acts"><button data-act="dedit" data-id="${d.id}">Rate it</button><button class="g" data-act="drev" data-id="${d.id}">Not now</button></div></div></div>`).join('')}
   ${!DEMO && old && big && Date.now() - (s.snooze || 0) > 7 * DAY ? `<div class="banner"><div class="bt"><b>${s.lastBackup ? 'It’s been a month since your last backup' : 'You haven’t backed up yet'}</b>Your phone holds the only copy.<div class="acts"><button data-act="backup">Back up now</button><button class="g" data-act="snooze">Later</button></div></div></div>` : ''}
   <div class="card"><div class="card-h"><h3>Coming up</h3><button class="link" data-act="tab" data-tab="days">${L.length ? 'View all' : 'Open'}</button></div>
@@ -244,7 +245,7 @@ function vHome() {
   ${Store.mem && !DEMO ? '<div class="banner" style="background:var(--exp-bg);border-color:#F1CDC9"><div class="bt"><b>This browser isn’t letting 자기 save</b>Anything you add will be lost. Turn off Private Browsing, or open it from the home-screen icon.</div></div>' : ''}
   ${isIOS && !standalone() && !DEMO ? '<div class="banner"><div class="bt"><b>Add 자기 to your home screen first</b>In Safari, tap Share, then Add to Home Screen. Open it from there before you add anything, because Safari and the home-screen app keep separate data.</div></div>' : ''}
   ${recapCards()}
-  <div class="htabs">${tab('ov', '💌', 'Overview', f ? pl(Math.abs(dn(t) - dn(f)), 'day') : 'Start here', UI.ht !== 'ov' && rev.length)}${tab('dates', '💛', 'Dates', `${M.length} this month`)}${tab('care', '❤️‍🩹', 'TLC', cl === null ? 'No check-in yet' : `Check-in · ${cl < 0 ? 'Due' : cl === 0 ? 'Today' : cl + 'd'}`, UI.ht !== 'care' && cl !== null && cl <= 0)}</div>
+  <div class="htabs">${tab('ov', '💌', 'Overview', f ? pl(Math.abs(dn(t) - dn(f)), 'day') : 'Start here', UI.ht !== 'ov' && rev.length + untagged().length > 0)}${tab('dates', '💛', 'Dates', `${M.length} this month`)}${tab('care', '❤️‍🩹', 'TLC', cl === null ? 'No check-in yet' : `Check-in · ${cl < 0 ? 'Due' : cl === 0 ? 'Today' : cl + 'd'}`, UI.ht !== 'care' && cl !== null && cl <= 0)}</div>
   ${{ ov: overview, dates, care }[UI.ht]()}`;
 }
 function vDays() {
@@ -878,21 +879,13 @@ async function delType(k) {
 
 /* ---------- recaps: a look back at a month ("2026-11") or a year ("2026") ---------- */
 const RCAT = { food: 'Food', out: 'Outdoors', act: 'Activities', home: 'Staying in', trip: 'Trips', other: 'Other' };
-const KINDS = [ // only for things you haven't tagged: a guess from the words in the title
-  ['food', /ramen|dinner|lunch|supper|brunch|breakfast|food|eat|hawker|bbq|barbecue|hotpot|steamboat|sushi|omakase|pasta|pizza|burger|noodle|rice|prata|dim sum|buffet|restaurant|bistro|mookata|satay|zi char|korean|thai|peranakan|toast/i],
-  ['food', /coffee|caf[eé]|kopi|\btea\b|matcha|bubble|boba|dessert|cake|ice cream|gelato|bakery|bingsu|\bbar\b|drinks?\b|cocktail|wine|chagee/i],
-  ['act', /movie|film|cinema|netflix|show\b|concert|musical|theatre|play\b|gig|drama/i],
-  ['act', /museum|gallery|exhibition|art\b|pottery|craft|workshop|paint|sketch|draw|clay|candle/i],
-  ['out', /walk|hike|park|garden|beach|picnic|sunset|sunrise|trail|cycl|kayak|island|zoo|stargaz|river|nature/i],
-  ['act', /bowling|arcade|boulder|climb|skat|badminton|tennis|gym|swim|karaoke|ktv|board game|escape room|game|\brun\b/i],
-  ['act', /shop|mall|market|ikea|thrift|bookshop|bookstore/i],
-  ['home', /cook|bake|baking|home|puzzle|movie night|film marathon|lego|stay in|dumpling/i],
-  ['trip', /trip|travel|staycation|hotel|resort|flight|holiday|getaway/i]
-];
-const actsOf = L => L.flatMap(d => d.stops && d.stops.length > 1 ? d.stops.map(x => ({ ...x, date: d.date, cat: catOf(x) })) : [{ title: d.title, place: d.place, cat: catOf(d, true), rating: d.rating, date: d.date }]);
+/* Everything done on a date: each stop, or the date itself. x is the saved thing, so a tag can be put straight on it. */
+const itemsOf = d => { const L = stopsOf(d); return L.length > 1 ? L.map((x, i) => ({ d, x, i, title: x.title, cat: catOf(x) })) : [{ d, x: d, i: 0, title: d.title, cat: catOf(d, true) }]; };
+const actsOf = L => L.flatMap(d => itemsOf(d).map(o => ({ title: o.title, place: o.x.place, rating: o.x.rating, date: d.date, cat: o.cat })));
+const untagged = () => S.dates.filter(d => d.date <= today() && !(d.planned && !d.reviewed)).sort((a, b) => a.date < b.date ? 1 : -1).flatMap(itemsOf).filter(o => !o.cat);
 const tally = L => { const m = new Map(); L.forEach(x => { const k = x.trim().toLowerCase(); if (k) m.set(k, { n: (m.get(k)?.n || 0) + 1, t: m.get(k)?.t || x.trim() }); }); return [...m.values()].sort((a, b) => b.n - a.n); };
 const times = n => n === 2 ? 'twice' : `${n} times`;
-function kindsOf(A) { const C = A.map(a => a.cat ? [a.cat] : KINDS.filter(([, re]) => re.test(a.title)).map(k => k[0])); return Object.keys(ICAT).map(k => ({ k, e: ICAT[k][0], l: RCAT[k], n: C.filter(c => c.includes(k)).length })).filter(k => k.n).sort((a, b) => (a.k === 'other') - (b.k === 'other') || b.n - a.n); }
+function kindsOf(A) { return Object.keys(ICAT).map(k => ({ k, e: ICAT[k][0], l: RCAT[k], n: A.filter(a => a.cat === k).length })).filter(k => k.n).sort((a, b) => (a.k === 'other') - (b.k === 'other') || b.n - a.n); } // only what's been tagged
 function recap(per) {
   const yr = per.length === 4, t = today(), L = S.dates.filter(d => d.date.startsWith(per) && d.date <= t && !(d.date === t && d.planned && !d.reviewed)).sort((a, b) => a.date < b.date ? -1 : 1), A = actsOf(L), prev = yr ? String(per - 1) : shiftMonth(per, -1);
   const P = S.dates.filter(d => d.date.startsWith(prev)), name = yr ? per : MONTH[+per.slice(5) - 1], rated = L.filter(d => d.rating), best = [...rated].sort((a, b) => b.rating - a.rating || (b.photos.length > 0) - (a.photos.length > 0) || (a.date < b.date ? 1 : -1))[0];
@@ -924,6 +917,16 @@ function recapCards() {
   if (s.recapM !== pm) { const R = recap(pm); if (R.L.length) out.push(card(R)); }
   return out.join('');
 }
+function tagCard() {
+  const U = untagged(); if (!U.length) return ''; const n = U.length, names = U.slice(0, 2).map(o => o.title);
+  return `<div class="banner"><div class="bt"><b>${n === 1 ? '1 thing isn’t tagged yet' : `${n} things aren’t tagged yet`}</b>${esc(n > 2 ? `${names.join(', ')} and ${n - 2} more` : andList(names))}. Tag ${n === 1 ? 'it' : 'them'} to count ${n === 1 ? 'it' : 'them'} in your recaps.<div class="acts"><button data-act="tagall">${n === 1 ? 'Tag it' : 'Tag them'}</button></div></div></div>`;
+}
+let TG = [];
+const tagChips = (o, n) => Object.keys(ICAT).map(c => `<button class="chip ${o.cat === c ? 'on' : ''}" data-act="tagset" data-i="${n}" data-v="${c}" aria-pressed="${o.cat === c}">${catText(c)}</button>`).join('');
+function openTags() { // tagged ones stay in the list until it's closed, so a slip is easy to fix
+  TG = untagged(); if (!TG.length) return toast('Everything is tagged'); openSheet(head('What was it?') + `<p class="hint" style="margin:0 2px">Saved as you tap. If nothing fits, use Other.</p>${TG.map((o, n) => `<div class="card"><div class="t1">${esc(o.title)}</div><div class="sub">${esc([shortDate(o.d.date), o.x.place].filter(Boolean).join(' · '))}</div><div class="chips tags" style="margin-top:10px" data-tg="${n}">${tagChips(o, n)}</div></div>`).join('')}<button class="btn" data-act="close">Done</button>`, 'tagsheet');
+}
+async function setTag(el) { const n = +el.dataset.i, o = TG[n], v = el.dataset.v; o.cat = o.x.cat = o.cat === v ? '' : v; $(`[data-tg="${n}"]`).innerHTML = tagChips(o, n); await save('dates', 'plans'); render(); }
 function openRecap(per) {
   const R = recap(per); if (!R.L.length) return toast('No dates to look back on yet');
   const pics = R.yr ? Array.from({ length: 12 }, (_, i) => favOf(`${per}-${pad(i + 1)}`)).filter(Boolean) : [...new Set([favOf(per), ...(R.best ? R.best.photos : []), ...R.L.flatMap(d => d.photos)].filter(Boolean))].slice(0, 6), mx = R.yr ? Math.max(...Array.from({ length: 12 }, (_, i) => R.L.filter(d => +d.date.slice(5, 7) === i + 1).length)) : 0;
@@ -933,6 +936,7 @@ function openRecap(per) {
    ${R.best ? `<button class="card rbest" data-act="dopen" data-id="${R.best.id}"><small>Our best date</small><b>${esc(R.best.title)}</b><span class="sub">${shortDate(R.best.date)}${R.best.place ? ` · ${esc(R.best.place)}` : ''}</span><span style="display:flex;gap:8px;align-items:center;margin-top:4px">${hearts(R.best.rating)}<b style="font-size:14px">${R.best.rating}</b></span></button>` : ''}
    ${R.F.length ? `<div class="facts2">${R.F.slice(0, R.yr ? 10 : 6).map(f => `<div><span>${esc(f.e)}</span><b>${esc(f.big)}</b><small>${esc(f.sub)}</small></div>`).join('')}</div>` : ''}
    ${R.yr ? `<div class="card"><h3>Month by month</h3><div class="mbars">${Array.from({ length: 12 }, (_, i) => { const n = R.L.filter(d => +d.date.slice(5, 7) === i + 1).length; return `<div aria-label="${MONTH[i]}: ${pl(n, 'date')}"><small>${n || ''}</small><i style="height:${n ? Math.max(6, n / mx * 80) : 2}px"></i><span>${MON[i][0]}</span></div>`; }).join('')}</div></div>` : ''}
+   ${(n => n ? `<p class="hint" style="margin-top:14px">${n === 1 ? '1 thing isn’t tagged yet, so it isn’t' : `${n} things aren’t tagged yet, so they aren’t`} counted by type. <button class="link" style="padding:0" data-act="tagall">Tag ${n === 1 ? 'it' : 'them'}</button></p>` : '')(untagged().filter(o => o.d.date.startsWith(per)).length)}
    ${R.kinds.length > 1 ? `<div class="card"><h3>What we got up to</h3>${R.kinds.slice(0, 6).map(k => `<div class="gap k"><span>${k.e} ${k.l}</span><div><i style="width:${Math.round(k.n / Math.max(...R.kinds.map(x => x.n)) * 100)}%"></i></div><b>${k.n}</b></div>`).join('')}</div>` : ''}
    ${R.yr ? '' : `<div class="dh">Everything we did</div><div class="card list">${R.L.map(dateRow).join('')}</div>`}`);
 }
@@ -1202,6 +1206,7 @@ const A = {
   mset: async el => { S.fav[el.dataset.mk] = el.dataset.id; await save('fav'); closeAll(); render(); toast('On your photo wall'); }, munset: async el => { delete S.fav[el.dataset.mk]; await save('fav'); closeAll(); render(); },
   madd: async el => { const mk = el.dataset.mk, P = await pickPhotos(); if (!P.length) return; try { await Store.write(P.map(p => [p.id, p.data]), [], 'photos'); P.forEach(p => S.extra.push({ id: p.id, mk })); if (P.length === 1) S.fav[mk] = P[0].id; await save('extra', 'fav'); } catch (e) { return toast('Couldn’t save that photo. Your phone may be low on space.'); } closeAll(); render(); if (P.length > 1) after(() => openMonthPick(mk)); else toast('On your photo wall'); },
   wadd: () => openWishEdit(), wsave: saveWish, wopen: el => viewWish(el.dataset.id), wedit: el => { const id = el.dataset.id; swap(() => openWishEdit(id)); }, wkind: el => { UI.wk = el.dataset.v; render(); }, whist: el => { UI.wh = UI.wh === el.dataset.v ? '' : el.dataset.v; render(); }, wfk: el => { WF.kind = el.dataset.v; seg('#w-kind', el); dirty(); if (!WF.id && !WF.wt) { $('#w-wait').checked = WF.kind === 'think'; wHint(); } },
+  tagall: () => { if ($('#sheets .ov')) swap(openTags); else openTags(); }, tagset: setTag,
   dtag: el => { const x = DF.stops[+el.dataset.i], v = el.dataset.v; x.cat = x.cat === v ? '' : v; $(`[data-tags="${el.dataset.i}"]`).innerHTML = catChips(el.dataset.i, x.cat); dirty(); },
   sugpick: pickSug,
   mappaste: async el => { const x = el.previousElementSibling; try { const t = (await navigator.clipboard.readText()).trim(); x.value = readMap(t) || t; x.dispatchEvent(new Event('input', { bubbles: true })); dirty(); } catch (e) { toast('Press and hold in the link box, then tap Paste'); } },
