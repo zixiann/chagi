@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '11'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '12'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -550,6 +550,32 @@ function viewIdea(id, picked) {
    ${d ? `<button class="btn ghost" data-act="dopen" data-id="${d.id}">${st === 'plan' ? 'See the plan' : 'See how it went'}</button>` : ''}${st === 'open' ? `<button class="btn" data-act="iplan" data-id="${id}">Plan this date</button><button class="btn ghost" style="margin-top:10px" data-act="isug" data-id="${id}">Suggest a date around it</button>` : ''}${picked ? '<button class="btn ghost" style="margin-top:10px" data-act="irand">Pick another</button>' : ''}
    ${!d ? `<button class="btn ghost" style="margin-top:10px" data-act="idone" data-id="${id}">${i.done ? 'Move back to “To try”' : 'We already did this'}</button>` : ''}
    ${picked ? '' : `<div class="row2"><button class="btn ghost sm" data-act="iedit" data-id="${id}">Edit</button><button class="btn danger sm" style="margin-top:0" data-act="idel" data-id="${id}">Delete</button></div>`}`);
+}
+
+/* ---------- places you've used before ---------- */
+let SUG = [];
+const PLACEIN = '[data-ds=place],[data-ps=place],#i-place,#m-place';
+function pastPlaces() { // one entry for each place and link, newest first
+  const all = [], m = new Map(), put = (x, title, date) => { const place = (x.place || '').trim(); if (place) all.push({ place, map: safeUrl(x.map), title: title || '', date: date || '' }); };
+  S.dates.forEach(d => { const L = stopsOf(d); L.length > 1 ? L.forEach(x => put(x, x.title, d.date)) : put(d, d.title, d.date); });
+  S.meets.forEach(x => put(x, x.title, x.date)); S.ideas.forEach(x => put(x, x.title)); S.plans.filter(p => !p.dateId).forEach(p => p.steps.forEach(x => put(x, x.title)));
+  const linked = new Set(all.filter(x => x.map).map(x => x.place.toLowerCase()));
+  all.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0).forEach(x => { const n = x.place.toLowerCase(), k = n + '|' + x.map; if (!x.map && linked.has(n)) return; const o = m.get(k); if (o) o.titles.push(x.title); else m.set(k, { ...x, titles: [x.title] }); });
+  return [...m.values()];
+}
+const mapFor = el => el.id === 'i-place' ? $('#i-map') : el.id === 'm-place' ? $('#m-map') : $(el.dataset.ds ? `[data-ds=map][data-i="${el.dataset.i}"]` : `[data-ps=map][data-i="${el.dataset.i}"]`);
+const closeSug = () => $$('.sug').forEach(x => x.remove());
+function showSug(el) {
+  closeSug(); const q = el.value.trim().toLowerCase(); if (!q) return; const cur = mapFor(el).value.trim(), P = pastPlaces().filter(p => !(p.place.toLowerCase() === q && p.map === cur));
+  const at = p => { const n = p.place.toLowerCase(); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : p.titles.some(t => t.toLowerCase().includes(q)) ? 2 : 9; };
+  SUG = P.map(p => ({ p, k: at(p) })).filter(x => x.k < 9).sort((a, b) => a.k - b.k).slice(0, 5).map(x => x.p); if (!SUG.length) return;
+  const box = document.createElement('div'); box.className = 'sug'; box._for = el;
+  box.innerHTML = SUG.map((p, i) => { const t = p.titles.find(x => x.toLowerCase().includes(q)) || p.titles[0]; return `<button data-act="sugpick" data-i="${i}"><span><b>${esc(p.place)}</b><small>${esc([t, p.date ? shortDate(p.date) : 'Date idea'].filter(Boolean).join(' · '))}</small></span>${p.map ? '<em>📍 Link</em>' : ''}</button>`; }).join('');
+  (el.closest('.row-e') || el).after(box);
+}
+function pickSug(b) {
+  const p = SUG[+b.dataset.i], el = b.closest('.sug')._for, m = mapFor(el), cur = m.value.trim(), known = new Set(pastPlaces().map(x => x.map)), set = (x, v) => { x.value = v; x.dispatchEvent(new Event('input', { bubbles: true })); };
+  set(el, p.place); if (!cur || known.has(cur)) set(m, p.map); closeSug(); dirty(); // a link you pasted yourself is left alone
 }
 
 /* ---------- the Us page ---------- */
@@ -1132,6 +1158,7 @@ const A = {
   mset: async el => { S.fav[el.dataset.mk] = el.dataset.id; await save('fav'); closeAll(); render(); toast('On your photo wall'); }, munset: async el => { delete S.fav[el.dataset.mk]; await save('fav'); closeAll(); render(); },
   madd: async el => { const mk = el.dataset.mk, P = await pickPhotos(); if (!P.length) return; try { await Store.write(P.map(p => [p.id, p.data]), [], 'photos'); P.forEach(p => S.extra.push({ id: p.id, mk })); if (P.length === 1) S.fav[mk] = P[0].id; await save('extra', 'fav'); } catch (e) { return toast('Couldn’t save that photo. Your phone may be low on space.'); } closeAll(); render(); if (P.length > 1) after(() => openMonthPick(mk)); else toast('On your photo wall'); },
   wadd: () => openWishEdit(), wsave: saveWish, wopen: el => viewWish(el.dataset.id), wedit: el => { const id = el.dataset.id; swap(() => openWishEdit(id)); }, wkind: el => { UI.wk = el.dataset.v; render(); }, whist: el => { UI.wh = UI.wh === el.dataset.v ? '' : el.dataset.v; render(); }, wfk: el => { WF.kind = el.dataset.v; seg('#w-kind', el); dirty(); if (!WF.id && !WF.wt) { $('#w-wait').checked = WF.kind === 'think'; wHint(); } },
+  sugpick: pickSug,
   mappaste: async el => { const x = el.previousElementSibling; try { const t = (await navigator.clipboard.readText()).trim(); x.value = readMap(t) || t; x.dispatchEvent(new Event('input', { bubbles: true })); dirty(); } catch (e) { toast('Press and hold in the link box, then tap Paste'); } },
   wpaste: async () => { try { const t = (await navigator.clipboard.readText()).trim(), u = (t.match(/https?:\/\/\S+/) || [t])[0]; $('#w-url').value = u; if (!val('w-store')) $('#w-store').value = storeFrom(fixUrl(u)); dirty(); } catch (e) { toast('Press and hold in the link box, then tap Paste'); } },
   wphoto: async () => { const f = WF, [x] = await pickFiles('image/*'); if (!x) return; try { const c = drawTo(await loadImg(x), 700); if (WF !== f) return; f.photo = c.toDataURL('image/jpeg', .75); drawWPhoto(); dirty(); } catch (e) { toast('That photo couldn’t be read'); } }, wphotox: () => { WF.photo = ''; drawWPhoto(); dirty(); },
@@ -1159,7 +1186,9 @@ const A = {
   erase: async () => { if (!await ask('Erase everything?', 'All your dates, meet-ups, events, photos, check-ins, plans, notes, cycle history, moodboard, wishlist and ideas on this phone will be deleted. Make a backup first if you might want them.', 'Erase everything', true)) return; await wipe(false); closeAll(); go('home'); after(() => openSetup(true)); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled || lockOpen) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); Promise.resolve(f(el)).catch(err => { console.error(err); }); } });
-document.addEventListener('input', e => { const x = e.target; if (x.classList.contains('emoji') && !e.isComposing) { const v = oneEmoji(x.value); if (v && v !== x.value) x.value = v; } if (x.dataset.ds && DF) DF.stops[+x.dataset.i][x.dataset.ds] = x.value; if (x.dataset.ps && PF) { const st = PF.steps[+x.dataset.i]; st[x.dataset.ps] = x.dataset.ps === 'cost' ? readCost(x.value) : x.value; if (x.dataset.ps === 'title') delete st.ideaId; drawCost(); } if (x.id === 'm-title' && MF && MF.auto) setMeetKind(/church/i.test(x.value) ? 'church' : ''); if (x.id === 'a-q') { UI.aq = x.value; const q = x.value.trim().toLowerCase(); $('#a-list').innerHTML = aboutList(S.about.filter(a => (a.label + ' ' + a.value).toLowerCase().includes(q))); } if (e.target.id === 'w-price') wHint(); if (e.target.id === 'cs-c') { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 365 && lastCheck()) $('#cs-next').value = addDays(lastCheck(), n); } });
+document.addEventListener('focusin', e => { if (!e.target.closest('.sug')) closeSug(); if (e.target.matches(PLACEIN)) showSug(e.target); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.sug') && !e.target.matches(PLACEIN)) setTimeout(closeSug, 250); });
+document.addEventListener('input', e => { const x = e.target; if (x.matches(PLACEIN)) setTimeout(() => { if (x.isConnected && document.activeElement === x) showSug(x); }); if (x.classList.contains('emoji') && !e.isComposing) { const v = oneEmoji(x.value); if (v && v !== x.value) x.value = v; } if (x.dataset.ds && DF) DF.stops[+x.dataset.i][x.dataset.ds] = x.value; if (x.dataset.ps && PF) { const st = PF.steps[+x.dataset.i]; st[x.dataset.ps] = x.dataset.ps === 'cost' ? readCost(x.value) : x.value; if (x.dataset.ps === 'title') delete st.ideaId; drawCost(); } if (x.id === 'm-title' && MF && MF.auto) setMeetKind(/church/i.test(x.value) ? 'church' : ''); if (x.id === 'a-q') { UI.aq = x.value; const q = x.value.trim().toLowerCase(); $('#a-list').innerHTML = aboutList(S.about.filter(a => (a.label + ' ' + a.value).toLowerCase().includes(q))); } if (e.target.id === 'w-price') wHint(); if (e.target.id === 'cs-c') { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 365 && lastCheck()) $('#cs-next').value = addDays(lastCheck(), n); } });
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.cyc) { S.settings[el.dataset.cyc] = el.checked; await save('settings'); } else if (el.id === 'd-date') datePlan(); else if (el.id === 'k-start') drawKDays(); else if (el.id === 'p-date') showClash('p-clash', el.value); else if (el.id === 'w-wait') { WF.wt = true; wHint(); } else if (el.id === 'w-url') { if (!val('w-store') && el.value.trim()) $('#w-store').value = storeFrom(fixUrl(el.value.trim())); }
