@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '18'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '19'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -399,9 +399,17 @@ function openDay(iso) {
 
 /* ---------- photo of the month and full-screen viewer ---------- */
 let VW = null;
-function openMonthPick(mk) {
-  const P = monthPhotos(mk), cur = favOf(mk);
-  openSheet(head(`Photo of ${monthLabel(mk)}`) + `<p class="hint" style="margin:0 2px 12px">${P.length ? 'Tap your favourite to put it on the wall.' : 'No photos from this month yet. Add one here, or log a date with photos.'}</p><div class="pgrid">${P.map((p, i) => `<button class="${p.id === cur ? 'on' : ''}" data-act="mset" data-mk="${mk}" data-id="${esc(p.id)}" aria-label="${esc(p.d ? p.d.title : 'Photo')} ${i + 1}">${ph(p.id)}</button>`).join('')}<button class="addp" data-act="madd" data-mk="${mk}">＋ Add<br>a photo</button></div>${cur ? `<button class="btn ghost" data-act="munset" data-mk="${mk}">Take it off the wall</button>` : ''}`);
+const spareExtras = mk => S.extra.filter(x => x.mk === mk && x.id !== favOf(mk)); // added straight to the wall, but not the chosen one
+function monthPickHtml(mk) {
+  const P = monthPhotos(mk), cur = favOf(mk), mine = P.some(p => !p.d), spare = cur ? spareExtras(mk).length : 0;
+  return `<p class="hint" style="margin:0 2px 12px">${P.length ? `Tap your favourite to put it on the wall.${mine ? ' Tap ✕ to delete a photo you added here.' : ''}` : 'No photos from this month yet. Add one here, or log a date with photos.'}</p><div class="pgrid">${P.map((p, i) => `<div class="cell ${p.id === cur ? 'on' : ''}"><button class="full" data-act="mset" data-mk="${mk}" data-id="${esc(p.id)}" aria-label="${esc(p.d ? p.d.title : 'Photo')} ${i + 1}">${ph(p.id)}</button>${p.d ? '' : `<button class="rm" data-act="mrm" data-mk="${mk}" data-id="${esc(p.id)}" aria-label="Delete photo ${i + 1}"><span>✕</span></button>`}</div>`).join('')}<button class="addp" data-act="madd" data-mk="${mk}">＋ Add<br>a photo</button></div>
+   ${P.some(p => p.d) && P.length ? '<p class="hint" style="margin-top:10px">Photos without a ✕ belong to a date. To remove one, edit that date.</p>' : ''}${spare > 1 ? `<button class="btn danger" data-act="mrmall" data-mk="${mk}">Delete the ${spare} I didn’t choose</button>` : ''}${cur ? `<button class="btn ghost" data-act="munset" data-mk="${mk}">Take it off the wall</button>` : ''}`;
+}
+function openMonthPick(mk) { openSheet(head(`Photo of ${monthLabel(mk)}`) + `<div id="mp">${monthPickHtml(mk)}</div>`); }
+async function rmExtras(mk, ids) {
+  const n = ids.length, chosen = ids.includes(favOf(mk)); if (!n || !await ask(n === 1 ? 'Delete this photo?' : `Delete ${n} photos?`, `${chosen ? 'It’s the one on your wall, so that month will go back to empty. ' : ''}${n === 1 ? 'It’s' : 'They’re'} removed from 자기 only. ${n === 1 ? 'The original' : 'The originals'} in your phone’s Photos ${n === 1 ? 'isn’t' : 'aren’t'} touched.`, 'Delete', true)) return;
+  S.extra = S.extra.filter(x => !ids.includes(x.id)); if (ids.includes(S.fav[mk])) delete S.fav[mk]; await save('extra', 'fav'); await dropPhotos(ids);
+  render(); const b = $('#mp'); if (b) { b.innerHTML = monthPickHtml(mk); hydrate(b); } toast(n === 1 ? 'Photo deleted' : 'Photos deleted');
 }
 async function openViewer(items, i, foot) { // items: [{id, title, sub}]
   VW = { urls: [] }; const el = $('#viewer'); el.innerHTML = `<div class="view"><div class="vt"><span id="v-cap"></span><button data-act="vclose" aria-label="Close">✕</button></div><div class="vs">${items.map(p => `<div><img alt="${esc(p.title)}"></div>`).join('')}</div><div class="vb">${foot || ''}</div></div>`;
@@ -1209,6 +1217,7 @@ const A = {
   vfav: async el => { const d = byId(S.dates, el.dataset.id), s = $('.view .vs'), id = d.photos[Math.round(s.scrollLeft / s.clientWidth)]; S.fav[d.date.slice(0, 7)] = id; await save('fav'); closeViewer(); render(); toast('On your photo wall'); }, vclose: closeViewer,
   mview: el => { const mk = el.dataset.mk, id = favOf(mk), p = monthPhotos(mk).find(x => x.id === id); openViewer([{ id, title: monthLabel(mk), sub: p.d ? p.d.title : 'Photo of the month' }], 0, `<button class="btn" data-act="mchange" data-mk="${mk}">Choose a different photo</button>`); }, mchange: el => { closeViewer(); openMonthPick(el.dataset.mk); }, mpick: el => openMonthPick(el.dataset.mk),
   mset: async el => { S.fav[el.dataset.mk] = el.dataset.id; await save('fav'); closeAll(); render(); toast('On your photo wall'); }, munset: async el => { delete S.fav[el.dataset.mk]; await save('fav'); closeAll(); render(); },
+  mrm: el => rmExtras(el.dataset.mk, [el.dataset.id]), mrmall: el => rmExtras(el.dataset.mk, spareExtras(el.dataset.mk).map(x => x.id)),
   madd: async el => { const mk = el.dataset.mk, P = await pickPhotos(); if (!P.length) return; try { await Store.write(P.map(p => [p.id, p.data]), [], 'photos'); P.forEach(p => S.extra.push({ id: p.id, mk })); if (P.length === 1) S.fav[mk] = P[0].id; await save('extra', 'fav'); } catch (e) { return toast('Couldn’t save that photo. Your phone may be low on space.'); } closeAll(); render(); if (P.length > 1) after(() => openMonthPick(mk)); else toast('On your photo wall'); },
   wadd: () => openWishEdit(), wsave: saveWish, wopen: el => viewWish(el.dataset.id), wedit: el => { const id = el.dataset.id; swap(() => openWishEdit(id)); }, wkind: el => { UI.wk = el.dataset.v; render(); }, whist: el => { UI.wh = UI.wh === el.dataset.v ? '' : el.dataset.v; render(); }, wfk: el => { WF.kind = el.dataset.v; seg('#w-kind', el); dirty(); if (!WF.id && !WF.wt) { $('#w-wait').checked = WF.kind === 'think'; wHint(); } },
   tagall: () => { if ($('#sheets .ov')) swap(openTags); else openTags(); }, tagset: setTag,
