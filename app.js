@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '3';
+const APP_VERSION = '6'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -881,7 +881,7 @@ async function openSettings() {
    <div class="sec">Your data</div><div class="card list">${row('backup', '💾', 'Back up now', s.lastBackup ? `Last saved ${shortDate(isoOf(new Date(s.lastBackup)))}` : 'Never backed up')}${row('restore', '📂', 'Restore from a backup file')}${row('drive', '☁️', 'Google Drive backup', esc(drvState()))}</div>
    <label class="f" for="st-week">Calendar week starts on</label><select class="in" id="st-week"><option value="0" ${s.week ? '' : 'selected'}>Sunday</option><option value="1" ${s.week ? 'selected' : ''}>Monday</option></select>
    <div class="card list" style="margin-top:20px">${row('erase', '🗑️', 'Erase everything', '', 'red')}</div>
-   <p class="foot">${pl(n, 'photo')} on this phone${used}<br>${DRV ? 'Only sent to your own Google Drive, encrypted.' : 'Nothing is sent anywhere.'} 자기 ${APP_VERSION}</p>`);
+   <p class="foot">${pl(n, 'photo')} on this phone${used}<br>${DRV ? 'Only sent to your own Google Drive, encrypted.' : 'Nothing is sent anywhere.'}<br>App version ${APP_VERSION}</p>`);
 }
 
 /* ---------- app lock: passcode, optional Face ID, privacy screen (from Pocketbook) ---------- */
