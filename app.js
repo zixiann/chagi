@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '7'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '8'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -204,7 +204,7 @@ function checkCard() {
    ${op ? `<div class="sub" style="margin-top:8px">${pl(op, 'thing')} you agreed on still open</div>` : ''}
    <div class="row-e" style="margin-top:12px"><button class="btn ghost sm" data-act="cadd">＋ New check-in</button><button class="btn ghost sm" data-act="cset">${n ? 'Change next' : 'Set next'}</button></div></div>`;
 }
-function cyCard() { const C = cycle(); if (S.settings.cycHome === false) return ''; if (!C.last) return `<div class="card"><div class="card-h"><h3>${esc(pos(partner()) + ' cycle')}</h3></div><div class="sub">Log the first day and get an estimate of the next one.</div><button class="btn ghost sm" style="margin-top:10px" data-act="cyadd">＋ Log a period</button></div>`; return `<div class="card"><div class="card-h"><h3>${esc(pos(partner()) + ' cycle')}</h3><button class="link" data-act="golist" data-v="cycle">Open</button></div><div style="font-weight:700;font-size:17px">Day ${C.day}</div><div class="sub">Next expected around ${shortDate(C.next)}, ${cycWhen(C)}</div></div>`; }
+function cyCard() { const C = cycle(); if (S.settings.cycHome === false) return ''; if (!C.last) return `<div class="card"><div class="card-h"><h3>${esc(pos(partner()) + ' cycle')}</h3></div><div class="sub">Log the first day and get an estimate of the next one.</div><button class="btn ghost sm" style="margin-top:10px" data-act="cyadd">＋ Log a period</button></div>`; return cycHero(C, true) + cycGaps(C); }
 function vHome() {
   const s = S.settings, t = today(), f = s.first, L = upcoming(), rev = toReview(), plan = S.dates.filter(d => isPlan(d) || (d.date === t && d.planned && !d.reviewed && !d.rating)).sort((a, b) => a.date < b.date ? -1 : 1), M = monthDates(curMonth()).filter(d => !isPlan(d));
   const names = `${nameMe()} & ${partner()}`;
@@ -564,19 +564,24 @@ function cycle() { // everything here is worked out from the start dates you log
 const cycEmo = () => emo('cyc');
 function cycMarks() { const C = cycle(), m = {}; if (!C.last || S.settings.cycCal === false) return m; C.L.forEach(c => { m[c.start] = 'log'; }); if (C.left >= 0) m[C.next] = 'est'; return m; }
 const cycWhen = C => C.left > 1 ? `in ${C.left} days` : C.left === 1 ? 'tomorrow' : C.left === 0 ? 'today' : `${pl(-C.left, 'day')} later than estimated`;
-function vCycle() {
-  const C = cycle();
+// These two cards are shared by the cycle page and the Home tab.
+function cycHero(C, open) { return C.last ? `<div class="hero" style="cursor:default">${open ? '<div class="card-h"><div class="d" style="margin:0">Next period expected</div><button class="link" data-act="golist" data-v="cycle">Open</button></div>' : '<div class="d" style="margin:0">Next period expected</div>'}<div class="n" style="font-size:36px;letter-spacing:-1px;margin-top:4px">${C.use.length ? '' : '~ '}${shortDate(C.next)}</div><div class="y" style="margin-top:6px">${cycWhen(C)[0].toUpperCase() + cycWhen(C).slice(1)} · today is day ${C.day}</div>
+   <div class="nx wrap">${C.use.length > 1 && C.lo !== C.hi ? `<span>Could be any time from ${shortDate(addDays(C.last.start, C.lo))} to ${shortDate(addDays(C.last.start, C.hi))}</span>` : C.use.length ? `<span>Based on ${pl(C.use.length, 'cycle')} so far, so it may be off</span>` : '<span>Assumes 28 days until you log a second one</span>'}</div></div>` : ''; }
+function cycGaps(C) {
   const G = C.gaps.slice(-6).reverse(), reach = Math.max(4, ...G.filter(g => !g.odd).map(g => Math.abs(g.n - C.avg))), lastGap = C.use[C.use.length - 1], before = C.use.slice(0, -1), bavg = before.length ? Math.round(before.reduce((a, b) => a + b, 0) / before.length) : 0, diff = lastGap - bavg;
   // each row: how far that gap was from the average, which is the line down the middle
   const gapRow = g => { const d = g.n - C.avg, at = Math.round(d / reach * 44), when = `${parts(g.from)[2]} ${MON[parts(g.from)[1] - 1]}`; return `<div class="gd"><span>${when}</span><div>${g.odd ? '<em>Left out</em>' : `${d ? `<i class="${d > 0 ? 'up' : 'dn'}" style="left:${50 + Math.min(at, 0)}%;width:${Math.abs(at)}%"></i>` : ''}<u class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}" style="left:${50 + at}%"></u>`}</div><b>${g.n}<small>${g.odd ? '' : d > 0 ? '+' + d : d < 0 ? '−' + -d : 'same'}</small></b></div>`; };
-  return `<div class="top"><div><h1 style="margin-top:0">${esc(pos(partner()) + ' cycle')}</h1><div class="sub">Log the first day each time. The estimate gets better as you add more.</div></div></div>
-  ${C.last ? `<div class="hero" style="cursor:default"><div class="d" style="margin:0">Next period expected</div><div class="n" style="font-size:36px;letter-spacing:-1px;margin-top:4px">${C.use.length ? '' : '~ '}${shortDate(C.next)}</div><div class="y" style="margin-top:6px">${cycWhen(C)[0].toUpperCase() + cycWhen(C).slice(1)} · today is day ${C.day}</div>
-   <div class="nx wrap">${C.use.length > 1 && C.lo !== C.hi ? `<span>Could be any time from ${shortDate(addDays(C.last.start, C.lo))} to ${shortDate(addDays(C.last.start, C.hi))}</span>` : C.use.length ? `<span>Based on ${pl(C.use.length, 'cycle')} so far, so it may be off</span>` : '<span>Assumes 28 days until you log a second one</span>'}</div></div>` : ''}
-  <div class="row-e" style="margin-top:14px"><button class="btn" style="margin:0" data-act="cyadd">＋ Log a period</button></div>
-  ${C.use.length ? `<div class="card"><h3>Days between periods</h3><div class="st4"><span></span><small>Average</small><small>Shortest</small><small>Longest</small><span>Last 6</span><b>${C.avg}</b><b>${C.lo}</b><b>${C.hi}</b><span>All time</span><b>${C.all.avg}</b><b>${C.all.lo}</b><b>${C.all.hi}</b></div>
+  return C.use.length ? `<div class="card"><h3>Days between periods</h3><div class="st4"><span></span><small>Average</small><small>Shortest</small><small>Longest</small><span>Last 6</span><b>${C.avg}</b><b>${C.lo}</b><b>${C.hi}</b><span>All time</span><b>${C.all.avg}</b><b>${C.all.lo}</b><b>${C.all.hi}</b></div>
    <div class="gdh"><span></span><div><i>Shorter</i><i>Average</i><i>Longer</i></div></div>
    ${G.map(gapRow).join('')}
-   ${bavg ? `<p class="hint" style="margin-top:10px">${Math.abs(diff) < 2 ? 'The latest one was about the same as usual.' : `The latest one was ${pl(Math.abs(diff), 'day')} ${diff > 0 ? 'longer' : 'shorter'} than the ones before.`}</p>` : ''}${G.some(g => g.odd) ? '<p class="hint">Rows marked “Left out” aren’t counted because they look like a missed or extra entry.</p>' : ''}</div>` : ''}
+   ${bavg ? `<p class="hint" style="margin-top:10px">${Math.abs(diff) < 2 ? 'The latest one was about the same as usual.' : `The latest one was ${pl(Math.abs(diff), 'day')} ${diff > 0 ? 'longer' : 'shorter'} than the ones before.`}</p>` : ''}${G.some(g => g.odd) ? '<p class="hint">Rows marked “Left out” aren’t counted because they look like a missed or extra entry.</p>' : ''}</div>` : '';
+}
+function vCycle() {
+  const C = cycle();
+  return `<div class="top"><div><h1 style="margin-top:0">${esc(pos(partner()) + ' cycle')}</h1><div class="sub">Log the first day each time. The estimate gets better as you add more.</div></div></div>
+  ${cycHero(C)}
+  <div class="row-e" style="margin-top:14px"><button class="btn" style="margin:0" data-act="cyadd">＋ Log a period</button></div>
+  ${cycGaps(C)}
   ${C.L.length ? `<div class="dh">History</div><div class="card list">${[...C.L].reverse().map(c => `<button class="tx" data-act="cyedit" data-id="${c.id}"><span class="ic">${esc(cycEmo())}</span><span class="m"><div class="t1">${shortDate(c.start)}</div>${c.note ? `<div class="t2">${esc(c.note)}</div>` : ''}</span></button>`).join('')}</div>
    <div class="card list"><button class="lrow" data-act="cyemo"><span class="ic sm">${esc(cycEmo())}</span><span>Change emoji<small>Used on the calendar, Home and the Us page</small></span><i>›</i></button></div>
    <label class="tog"><input type="checkbox" data-cyc="cycHome" ${S.settings.cycHome === false ? '' : 'checked'}> Show on Home</label><label class="tog"><input type="checkbox" data-cyc="cycCal" ${S.settings.cycCal === false ? '' : 'checked'}> Show on the calendar</label>` : '<div class="empty">Nothing logged yet. If you know a few past dates, add them too and you’ll get an estimate straight away.</div>'}
