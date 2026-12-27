@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '21'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -287,13 +287,15 @@ function vCal() {
   ${done.length ? `<button class="btn ghost sm" style="margin-top:12px" data-act="recap" data-v="${mk}">See ${MONTH[m - 1]}’s recap</button>` : ''}
   ${KS.length ? `<div class="dh">Events</div><div class="card list">${KS.map(k => keyRow(k)).join('')}</div>` : ''}${L.length ? `<div class="dh">Dates</div><div class="card list">${L.map(dateRow).join('')}</div>` : ''}${MT.length ? `<div class="dh">Other meet-ups</div><div class="card list">${MT.map(meetRow).join('')}</div>` : ''}${L.length || MT.length || KS.length ? '' : `<div class="empty">Nothing in ${MONTH[m - 1]} yet.<br>Tap a day to add something.</div>`}`;
 }
+/* The little teacup shown for months without any photos */
+const TEACUP = `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#FBF1E2"/><g transform="translate(50 25) rotate(0) scale(0.3) translate(-50 -52)"><path d="M50 80C20 61 15 42 24 31C33 20 46 25 50 36C54 25 67 20 76 31C85 42 80 61 50 80Z" fill="#EFABB9"/></g><g transform="translate(66 18) rotate(14) scale(0.17) translate(-50 -52)"><path d="M50 80C20 61 15 42 24 31C33 20 46 25 50 36C54 25 67 20 76 31C85 42 80 61 50 80Z" fill="#F6CBD3"/></g><g transform="translate(36 16) rotate(-14) scale(0.14) translate(-50 -52)"><path d="M50 80C20 61 15 42 24 31C33 20 46 25 50 36C54 25 67 20 76 31C85 42 80 61 50 80Z" fill="#F6CBD3"/></g><ellipse cx="50" cy="83" rx="33" ry="5.5" fill="#EFABB9"/><path d="M74 51q13-1 12 9t-17 9" fill="none" stroke="#fff" stroke-width="5"/><path d="M23 44h54q0 38-27 38t-27-38z" fill="#fff"/><ellipse cx="50" cy="44" rx="27" ry="5.5" fill="#F8E3E7"/><ellipse cx="50" cy="44.6" rx="23" ry="3.8" fill="#D9BFA6"/><circle cx="41" cy="60" r="2.4" fill="#5B6679"/><circle cx="59" cy="60" r="2.4" fill="#5B6679"/><path d="M46.5 64Q50 68 53.5 64" fill="none" stroke="#5B6679" stroke-width="2" stroke-linecap="round"/><ellipse cx="34.5" cy="65" rx="3.6" ry="2.1" fill="#F2B7C3"/><ellipse cx="65.5" cy="65" rx="3.6" ry="2.1" fill="#F2B7C3"/></svg>`;
 function vPhotos() {
   const now = curMonth(), firsts = [S.settings.first && S.settings.first <= today() ? S.settings.first.slice(0, 7) : '', ...S.dates.map(d => d.date.slice(0, 7)), ...S.extra.map(x => x.mk)].filter(x => x && x <= now).sort(), from = firsts[0] || now, years = {};
   for (let mk = from; mk <= now; mk = shiftMonth(mk, 1)) (years[mk.slice(0, 4)] = years[mk.slice(0, 4)] || []).push(mk);
-  return `<h1>Photo wall</h1><div class="sub">Your favourite photo from each month</div>
+  return `<h1>Photo wall</h1><div class="sub">Your favourite photo from each month.${Object.values(years).flat().some(m => !monthPhotos(m).length) ? ' Tap a teacup to add one.' : ''}</div>
   ${Object.keys(years).sort().reverse().map(y => `<h2 class="yr">${y}</h2><div class="wall">${years[y].map(mk => { const id = favOf(mk), n = monthPhotos(mk).length, name = MONTH[+mk.slice(5) - 1];
     return id ? `<button class="pol" data-act="mview" data-mk="${mk}" aria-label="${name} ${y}"><span class="pw">${ph(id, `${name} ${y}`)}</span><span class="cap">${name}</span></button>`
-      : `<button class="pol none ${n ? 'pick' : ''}" data-act="mpick" data-mk="${mk}"><span class="pw">${n ? `Choose<br>from ${n}` : 'Add a<br>photo'}</span><span class="cap">${name}</span></button>`; }).join('')}</div>`).join('')}`;
+      : `<button class="pol none ${n ? 'pick' : 'cup'}" data-act="mpick" data-mk="${mk}" aria-label="${n ? `Choose a photo for ${name} ${y}, from ${n}` : `Add a photo for ${name} ${y}`}"><span class="pw">${n ? `Choose<br>from ${n}` : TEACUP}</span><span class="cap">${name}</span></button>`; }).join('')}</div>`).join('')}`;
 }
 function vLists() {
   const v = { wish: () => '<h1 style="margin-top:0">Wishlist</h1>' + vWish(), ideas: () => '<h1 style="margin-top:0">Date ideas</h1>' + vIdeas(), checks: () => '<h1 style="margin-top:0">Check-ins</h1>' + vChecks(), plans: vPlans, about: vAbout, cycle: vCycle, pins: vPins, recaps: vRecaps }[UI.list];
