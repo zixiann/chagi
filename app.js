@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '26'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '27'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -124,7 +124,7 @@ function ask(title, msg, ok = 'OK', danger = false, cancel = 'Cancel', extra = '
     ov._stay = !!extra; ov._done = v => { ov._done = null; res(v); }; $('[data-y]', ov).onclick = () => { if (ov._done) ov._done(true); closeSheet(ov); }; if (cancel) $('[data-n]', ov).onclick = () => closeSheet(ov); });
 }
 function askText(title, msg, o = {}) {
-  return new Promise(res => { const ov = openSheet(`<h2 style="font-size:20px;margin:6px 0 6px">${esc(title)}</h2><div class="sub" style="margin-bottom:12px">${esc(msg)}</div><input class="in" id="ask-in" type="${o.type || 'text'}" ${o.num ? 'inputmode="numeric"' : ''} autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${esc(title)}"><button class="btn" data-y>${esc(o.ok || 'OK')}</button><button class="btn ghost" data-n style="margin-top:10px">Cancel</button>`, 'ask');
+  return new Promise(res => { const ov = openSheet(`<h2 style="font-size:20px;margin:6px 0 6px">${esc(title)}</h2><div class="sub" style="margin-bottom:12px">${esc(msg)}</div><input class="in" id="ask-in" type="${o.type || 'text'}" value="${esc(o.value)}" ${o.num ? 'inputmode="numeric"' : ''} autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${esc(title)}"><button class="btn" data-y>${esc(o.ok || 'OK')}</button><button class="btn ghost" data-n style="margin-top:10px">Cancel</button>`, 'ask');
     const inp = $('#ask-in', ov); setTimeout(() => inp.focus(), 280); const go = () => { if (ov._done) ov._done(inp.value); closeSheet(ov); };
     ov._done = v => { ov._done = null; res(v === false ? null : v); }; $('[data-y]', ov).onclick = go; $('[data-n]', ov).onclick = () => closeSheet(ov); inp.onkeydown = e => { if (e.key === 'Enter') go(); }; });
 }
@@ -298,7 +298,7 @@ function vPhotos() {
       : `<button class="pol none ${n ? 'pick' : 'cup'}" data-act="mpick" data-mk="${mk}" aria-label="${n ? `Choose a photo for ${name} ${y}, from ${n}` : `Add a photo for ${name} ${y}`}"><span class="pw">${n ? `Choose<br>from ${n}` : TEACUP}</span><span class="cap">${name}</span></button>`; }).join('')}</div>`).join('')}`;
 }
 function vLists() {
-  const v = { wish: () => '<h1 style="margin-top:0">Wishlist</h1>' + vWish(), ideas: () => '<h1 style="margin-top:0">Date ideas</h1>' + vIdeas(), checks: () => '<h1 style="margin-top:0">Check-ins</h1>' + vChecks(), plans: vPlans, about: vAbout, cycle: vCycle, pins: vPins, recaps: vRecaps }[UI.list];
+  const v = { wish: () => '<h1 style="margin-top:0">Wishlist</h1>' + vWish(), ideas: () => '<h1 style="margin-top:0">Date ideas</h1>' + vIdeas(), checks: () => '<h1 style="margin-top:0">Check-ins</h1>' + vChecks(), plans: vPlans, about: vAbout, cycle: vCycle, pins: vPins, recaps: vRecaps, places: vPlaces }[UI.list];
   return v ? '<button class="link" data-act="golist" data-v="" style="padding:8px 4px 8px 0">‹ Us</button>' + v() : vUs();
 }
 
@@ -615,7 +615,7 @@ function pickSug(b) {
 function vUs() {
   const c = cycle(), open = S.wish.filter(w => w.status === 'open').length, draft = S.plans.filter(p => !p.dateId).length, nx = nextCheck();
   const t = (list, ic, name, sub) => `<button class="tile" data-act="golist" data-v="${list}"><span class="hic">${esc(ic)}</span><b>${esc(name)}</b><small>${esc(sub)}</small></button>`;
-  return `<h1>Us</h1><div class="tiles">${t('plans', '🖨️', 'Date planner', draft ? pl(draft, 'draft') : 'Put a date together')}${t('ideas', '💡', 'Date ideas', `${S.ideas.filter(i => ideaState(i) === 'open').length} to try`)}${t('about', '❣️', `About ${obj(partner())}`, S.about.length ? pl(S.about.length, 'note') : 'Orders, sizes, quirks')}${t('wish', '🎁', 'Wishlist', pl(open, 'item'))}${t('checks', '📩', 'Check-ins', nx ? (nx < today() ? 'Overdue' : `Next ${inDays(dn(nx) - dn(today())).toLowerCase()}`) : 'Not started')}${t('cycle', cycEmo(), 'Cycle', c.last ? (c.left >= 0 ? `Expected ${inDays(c.left).toLowerCase()}` : 'Later than expected') : 'Not started')}${t('recaps', '🎞️', 'Recaps', recapPeriods().M.length ? pl(recapPeriods().M.length, 'month') : 'Nothing yet')}${t('pins', '📌', pinName(), pinLocked() ? 'Private' : S.pins.length ? pl(S.pins.length, 'pin') : 'Pictures and ideas')}</div>`;
+  return `<h1>Us</h1><div class="tiles">${t('plans', '🖨️', 'Date planner', draft ? pl(draft, 'draft') : 'Put a date together')}${t('ideas', '💡', 'Date ideas', `${S.ideas.filter(i => ideaState(i) === 'open').length} to try`)}${t('about', '❣️', `About ${obj(partner())}`, S.about.length ? pl(S.about.length, 'note') : 'Orders, sizes, quirks')}${t('wish', '🎁', 'Wishlist', pl(open, 'item'))}${t('checks', '📩', 'Check-ins', nx ? (nx < today() ? 'Overdue' : `Next ${inDays(dn(nx) - dn(today())).toLowerCase()}`) : 'Not started')}${t('cycle', cycEmo(), 'Cycle', c.last ? (c.left >= 0 ? `Expected ${inDays(c.left).toLowerCase()}` : 'Later than expected') : 'Not started')}${t('places', '📍', 'Our places', ourPlaces().length ? pl(ourPlaces().length, 'place') : 'Nothing yet')}${t('recaps', '🎞️', 'Recaps', recapPeriods().M.length ? pl(recapPeriods().M.length, 'month') : 'Nothing yet')}${t('pins', '📌', pinName(), pinLocked() ? 'Private' : S.pins.length ? pl(S.pins.length, 'pin') : 'Pictures and ideas')}</div>`;
 }
 
 /* ---------- cycle tracker ---------- */
@@ -1012,20 +1012,52 @@ function openCal(kind, id) {
    <div id="cl-nw"><label class="f" for="cl-n">Name in your calendar</label><input class="in" id="cl-n" value="${esc(c.name)}" autocomplete="off"></div>
    <label class="tog"><input type="checkbox" id="cl-hide" ${c.hide ? 'checked' : ''}> Keep it private</label><p class="hint">Only says “Private”, with no place or notes. Alerts can show on your lock screen.</p>
    <label class="f" for="cl-a">Remind me</label>${al('cl-a', c.time ? '-PT1H' : 'PT9H')}<label class="f" for="cl-b">Remind me again <span class="opt">(optional)</span></label>${al('cl-b', c.rule && !c.time ? '-PT159H' : '')}
-   <div class="err"></div><button class="btn" data-act="calgo">Open in Calendar</button><div id="cl-alt" hidden><p class="hint" style="margin-top:14px">Your iPhone should show the event with an Add button. If nothing happened, try another way.</p><button class="btn ghost sm" data-act="calalt" data-v="2">Try another way</button><button class="btn ghost sm" style="margin-top:8px" data-act="calalt" data-v="3">Share the file instead</button></div>
+   <div class="err"></div><button class="btn" data-act="calgo">Open in Calendar</button>
    <p class="hint" style="margin-top:14px">Pick a calendar only you can see if it’s a secret. If you change this in 자기 later, change it in Calendar too.</p>`, 'calsheet'); calHide();
 }
 const calHide = () => { $('#cl-nw').hidden = $('#cl-hide').checked; };
 function calText() { const hide = $('#cl-hide').checked, a = val('cl-a'), b = val('cl-b'); return calFile({ ...CL, name: hide ? 'Private' : val('cl-n') || CL.name, place: hide ? '' : CL.place, note: hide ? '' : CL.note, alert: a, alert2: b === a ? '' : b }); }
 const calBlob = () => new Blob([calText()], { type: 'text/calendar;charset=utf-8' });
 function calGo() { // straight from the tap, or the iPhone ignores it
-  if (DEMO) return toast('This works in the real app, not in this preview'); $('#cl-alt').hidden = false;
+  if (DEMO) return toast('This works in the real app, not in this preview');
   if (isIOS) { const u = URL.createObjectURL(calBlob()); setTimeout(() => URL.revokeObjectURL(u), 120000); location.href = u; } else dl(calBlob(), 'event.ics');
 }
-async function calAlt(n) {
-  if (n === '3') { const f = new File([calText()], 'event.ics', { type: 'text/calendar' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} } else dl(f, 'event.ics'); return; }
-  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return toast('Close 자기 fully, open it again, then try this'); // the offline helper answers this link, so it never leaves the phone
-  await caches.delete('calfile'); const url = `./cal/${uid()}.ics`; await (await caches.open('calfile')).put(url, new Response(calText(), { headers: { 'Content-Type': 'text/calendar; charset=utf-8' } })); location.href = url;
+
+/* ---------- our places: everywhere you've been, worked out from your dates and meet-ups ---------- */
+const placeKey = t => (t || '').trim().toLowerCase();
+function ourPlaces() {
+  const m = new Map(), t = today(), put = o => { const k = placeKey(o.place); if (!k || HOMEY.test(o.place.trim())) return; if (!m.has(k)) m.set(k, { k, name: o.place.trim(), map: '', all: [] }); const p = m.get(k); if (!p.map) p.map = safeUrl(o.map); p.all.push(o); };
+  S.dates.filter(d => d.date <= t && !(d.date === t && d.planned && !d.reviewed)).forEach(d => { const L = itemsOf(d); L.forEach(({ x, title, cat }) => put({ place: x.place, map: x.map, title, cat, rating: x.rating || 0, liked: x.liked, disliked: x.disliked, date: d.date, id: d.id, act: 'dopen', pics: L.length === 1 ? d.photos : [] })); });
+  S.meets.filter(x => x.date <= t).forEach(x => put({ place: x.place, map: x.map, title: x.title, cat: '', rating: 0, date: x.date, id: x.id, act: 'mopen', kind: x.kind || 'meet', pics: [] }));
+  return [...m.values()].map(p => { p.all.sort((a, b) => a.date < b.date ? 1 : -1); const c = {}; p.all.forEach(o => { if (o.cat) c[o.cat] = (c[o.cat] || 0) + 1; }); const nm = {}; p.all.forEach(o => { const n = o.place.trim(); nm[n] = (nm[n] || 0) + 1; }); const name = Object.keys(nm).sort((a, b) => nm[b] - nm[a] || (b.match(/\p{Lu}/gu) || []).length - (a.match(/\p{Lu}/gu) || []).length)[0]; return { ...p, name, visits: new Set(p.all.map(o => o.date)).size, last: p.all[0].date, avg: dayRating(p.all), cats: Object.keys(c).sort((a, b) => c[b] - c[a]), pic: p.all.flatMap(o => o.pics)[0] || '', again: (S.settings.again || {})[p.k] || '' }; });
+}
+const PLSORT = { last: ['Latest', (a, b) => a.last < b.last ? 1 : a.last > b.last ? -1 : 0], best: ['Best rated', (a, b) => b.avg - a.avg || b.visits - a.visits], most: ['Most visited', (a, b) => b.visits - a.visits || (a.last < b.last ? 1 : -1)] };
+const AGAIN = { yes: ['🔁', 'Go again'], no: ['🙅', 'Not again'] };
+const placeIcon = p => p.pic ? ph(p.pic) : p.cats[0] ? esc(tagOf(p.cats[0])[0]) : p.all[0].kind ? esc(emo(p.all[0].kind)) : '📍';
+function vPlaces() {
+  const P = ourPlaces(), by = PLSORT[UI.plsort] ? UI.plsort : 'last', used = allTypes('cat').filter(k => P.some(p => p.cats.includes(k))), opts = [['', 'All'], ...Object.entries(AGAIN).filter(([k]) => P.some(p => p.again === k)).map(([k, v]) => [k, v.join(' ')]), ...(used.length > 1 ? used.map(k => ['c-' + k, catText(k)]) : [])]; if (!opts.some(o => o[0] === UI.plf)) UI.plf = '';
+  const f = UI.plf, L = P.filter(p => !f || (f.startsWith('c-') ? p.cats.includes(f.slice(2)) : p.again === f)).sort(PLSORT[by][1]);
+  const row = p => `<button class="tx" data-act="plopen" data-id="${esc(p.k)}"><span class="ic">${placeIcon(p)}</span><span class="m"><div class="t1">${esc(p.name)}</div><div class="t2">${esc([pl(p.visits, 'visit'), `Last ${shortDate(p.last).split(' ').slice(1).join(' ')}`].join(' · '))}</div></span><span class="r">${p.avg ? hearts(p.avg) : ''}${p.again ? `<div style="font-size:14px;margin-top:3px" aria-label="${AGAIN[p.again][1]}">${AGAIN[p.again][0]}</div>` : ''}</span></button>`;
+  return `<h1 style="margin-top:0">Our places</h1><div class="sub">${P.length ? `${pl(P.length, 'place')} we’ve been to together` : 'Everywhere we’ve been together'}</div>
+  ${P.length ? `<div class="seg" style="margin-top:14px">${Object.entries(PLSORT).map(([k, v]) => `<button class="${by === k ? 'on' : ''}" data-act="plsort" data-v="${k}">${v[0]}</button>`).join('')}</div>${opts.length > 1 ? `<div class="chips filt">${opts.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="plf" data-v="${k}">${esc(l)}</button>`).join('')}</div>` : ''}<div class="card list">${L.map(row).join('')}</div>` : '<div class="empty">Fill in “Where” when you log a date or meet-up, and the place shows up here.</div>'}`;
+}
+const againSeg = p => Object.entries(AGAIN).map(([k, v]) => `<button class="${p.again === k ? 'on' : ''}" data-act="plagain" data-id="${esc(p.k)}" data-v="${k}" aria-pressed="${p.again === k}">${v.join(' ')}</button>`).join('');
+function viewPlace(k) {
+  const p = ourPlaces().find(x => x.k === k); if (!p) return; const pics = [...new Set(p.all.flatMap(o => o.pics))].slice(0, 9), rated = p.all.filter(o => o.rating).length, words = (key, t, c) => { const W = p.all.filter(o => o[key]); return W.length ? `<div class="card" style="${c}"><b style="font-size:14px">${t}</b>${W.slice(0, 5).map(o => `<div class="why"><small>${shortDate(o.date)}</small>${esc(o[key])}</div>`).join('')}</div>` : ''; };
+  openSheet(head(esc(p.name)) + `<div class="sub">${pl(p.visits, 'visit')} · ${p.visits > 1 ? `First ${shortDate(p.all[p.all.length - 1].date)}` : shortDate(p.last)}</div>${p.avg ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><span style="zoom:1.5">${hearts(p.avg)}</span><b style="font-size:18px">${p.avg}</b>${rated > 1 ? `<span class="sub">Average of ${pl(rated, 'rating')}</span>` : ''}</div>` : ''}${p.cats.length ? `<div class="facts">${p.cats.map(c => `<span class="pill">${esc(catText(c))}</span>`).join('')}</div>` : ''}
+   <div class="f">Would we go back?</div><div class="seg" id="pl-ag">${againSeg(p)}</div>${mapBtn({ place: p.name, map: p.map })}
+   ${pics.length ? `<div class="strip">${pics.map(x => `<button data-act="dopen" data-id="${p.all.find(o => o.pics.includes(x)).id}" aria-label="Photo from ${esc(p.name)}">${ph(x)}</button>`).join('')}</div>` : ''}
+   ${words('liked', 'What we liked', 'background:var(--inc-bg);border-color:#C3CEDD')}${words('disliked', 'What we didn’t like', 'background:var(--exp-bg);border-color:#F1CDC9')}
+   <div class="dh">What we did here</div><div class="card list">${p.all.map(o => `<button class="tx" data-act="${o.act}" data-id="${o.id}"><span class="ic">${o.pics[0] ? ph(o.pics[0]) : o.kind ? esc(emo(o.kind)) : o.cat ? esc(tagOf(o.cat)[0]) : '💗'}</span><span class="m"><div class="t1">${esc(o.title)}</div><div class="t2">${shortDate(o.date)}</div></span>${o.rating ? hearts(o.rating) : ''}</button>`).join('')}</div>
+   <button class="btn" data-act="plplan" data-id="${esc(k)}">Plan a date here</button><button class="btn ghost" style="margin-top:10px" data-act="plname" data-id="${esc(k)}">Rename this place</button>`);
+}
+async function setAgain(k, v) { const a = { ...(S.settings.again || {}) }; if (a[k] === v) delete a[k]; else a[k] = v; S.settings.again = a; await save('settings'); const p = ourPlaces().find(x => x.k === k), b = $('#pl-ag'); if (p && b) b.innerHTML = againSeg(p); render(); }
+async function renamePlace(k) { // everywhere it's used, so two spellings of one place can be joined
+  const p = ourPlaces().find(x => x.k === k); if (!p) return; const name = ((await askText('Rename this place', 'It changes in every date, meet-up, idea and plan that uses it.', { ok: 'Rename', value: p.name })) || '').trim(); if (!name || name === p.name) return;
+  const n = placeKey(name), other = n !== k && ourPlaces().find(x => x.k === n); if (other && !await ask(`Join it with “${other.name}”?`, 'You already have that place, so their visits will be counted together. This can’t be undone.', 'Join them')) return;
+  const to = other ? other.name : name, fix = x => { if (placeKey(x.place) === k) x.place = to; }, joined = L => [...new Set(L.map(x => x.place).filter(Boolean))].join(', ');
+  S.plans.forEach(x => x.steps.forEach(fix)); S.ideas.forEach(fix); S.meets.forEach(fix); S.dates.forEach(d => { (d.stops || []).forEach(fix); const L = stopsOf(d); if (L.length > 1) d.place = joined(L); else fix(d); });
+  const a = { ...(S.settings.again || {}) }; if (n !== k) { if (a[k] && !a[n]) a[n] = a[k]; delete a[k]; } S.settings.again = a; await save('dates', 'meets', 'ideas', 'plans', 'settings'); closeAll(); render(); toast(other ? 'Joined together' : 'Renamed'); after(() => viewPlace(n));
 }
 
 /* ---------- search ----------
@@ -1040,6 +1072,7 @@ function searchAll(q) { // [{ name, rows: [{ kind, id, icon, title, sub, date, h
     if (rows.length) out.push({ name, rows: rows.sort((a, b) => a.k - b.k || ((a.date || '') < (b.date || '') ? 1 : (a.date || '') > (b.date || '') ? -1 : 0)) }); };
   const when = iso => iso ? `${longDate(iso)} ${WD[wdOf(iso)]}` : '', join = L => L.filter(Boolean).join(' · ');
   add('Dates', S.dates.map(d => { const L = stopsOf(d).length > 1 ? stopsOf(d) : []; return { kind: 'date', id: d.id, icon: d.photos[0] ? ph(d.photos[0]) : '💗', title: d.title, sub: join([shortDate(d.date), d.place]), date: d.date, words: [when(d.date), ...itemsOf(d).map(o => catText(o.cat))].join(' '), more: [...L.map(x => join([x.title, x.place])), d.liked, d.disliked, ...L.flatMap(x => [x.liked, x.disliked])].filter(Boolean) }; }));
+  add('Places', ourPlaces().map(p => ({ kind: 'place', id: p.k, icon: placeIcon(p), title: p.name, sub: join([pl(p.visits, 'visit'), p.avg ? `${p.avg} out of 5` : '', p.again ? AGAIN[p.again][1] : '']), date: p.last, words: '', more: [] })));
   add('Meet-ups', S.meets.map(m => ({ kind: 'meet', id: m.id, icon: esc(emo(m.kind || 'meet')), title: m.title, sub: join([shortDate(m.date), m.place]), date: m.date, words: `${when(m.date)} ${mkName(m.kind)}`, more: [m.note].filter(Boolean) })));
   add('Events', S.sched.filter(k => !secret(k)).map(k => ({ kind: 'key', id: k.id, icon: esc(emo(k.type)), title: k.title, sub: join([whoText(k.who), rangeText(k)]), date: k.start, words: `${when(k.start)} ${typeName(k.type)}`, more: [k.note].filter(Boolean) })));
   add('Important dates', S.days.map(e => ({ kind: 'day', id: e.id, icon: esc(e.emoji), title: e.name, sub: longDate(e.date), date: e.date, words: '', more: [] })));
@@ -1066,7 +1099,7 @@ function drawSearch() {
   b.innerHTML = n ? `<div class="sub" style="margin:12px 2px 0" role="status">${pl(n, 'result')}</div>` + R.map(g => { const all = SRALL.has(g.name) || g.rows.length <= 6, L = all ? g.rows : g.rows.slice(0, 5); return `<div class="dh">${esc(g.name)}</div><div class="card list">${L.map(row).join('')}${all ? '' : `<button class="link" style="padding:12px 0" data-act="srall" data-v="${esc(g.name)}">Show all ${g.rows.length}</button>`}</div>`; }).join('') : `<div class="empty">Nothing found for “${esc(q)}”.</div>`; hydrate(b);
 }
 /* opens on top of the results, so closing it brings you back to them */
-const SROPEN = { date: viewDate, meet: viewMeet, key: id => openKey(id), day: id => openEvent(id), idea: id => viewIdea(id), plan: viewPlan, about: viewAbout, wish: viewWish, check: viewCheck, cyc: id => openCyc(id), photo: id => { const x = extraOf(id); if (x) favOf(x.mk) === id ? viewMonth(x.mk) : openMonthPick(x.mk); } };
+const SROPEN = { place: viewPlace, date: viewDate, meet: viewMeet, key: id => openKey(id), day: id => openEvent(id), idea: id => viewIdea(id), plan: viewPlan, about: viewAbout, wish: viewWish, check: viewCheck, cyc: id => openCyc(id), photo: id => { const x = extraOf(id); if (x) favOf(x.mk) === id ? viewMonth(x.mk) : openMonthPick(x.mk); } };
 
 /* ---------- on this day ---------- */
 function memories(t = today()) { // [{ x, ago, meet }]: the same day in earlier months and years, years first
@@ -1088,7 +1121,7 @@ function memoryCard() {
 function openSetup(first) {
   const s = S.settings, hasB = S.days.some(d => d.kind === 'bday');
   openSheet(head(first ? 'Welcome to 자기' : 'About us') + `${first ? '<p class="hint" style="margin:0 2px">Everything you add stays on this phone.</p>' : ''}
-   <div class="row-e"><div style="flex:1;min-width:0"><label class="f" for="s-me">Your name</label><input class="in" id="s-me" value="${esc(s.me)}" placeholder="Him" autocomplete="off"></div><div style="flex:1;min-width:0"><label class="f" for="s-pa">Partner’s name</label><input class="in" id="s-pa" value="${esc(s.partner)}" placeholder="Her" autocomplete="off"></div></div>
+   <div class="row-e"><div style="flex:1;min-width:0"><label class="f" for="s-me">Your name</label><input class="in" id="s-me" maxlength="30" value="${esc(s.me)}" placeholder="Him" autocomplete="off"></div><div style="flex:1;min-width:0"><label class="f" for="s-pa">Partner’s name</label><input class="in" id="s-pa" maxlength="30" value="${esc(s.partner)}" placeholder="Her" autocomplete="off"></div></div>
    <label class="f" for="s-first">Our first day</label><input class="in" type="date" id="s-first" value="${s.first || ''}">
    ${hasB ? '' : '<label class="f" for="s-bp">Partner’s birthday <span class="opt">(optional)</span></label><input class="in" type="date" id="s-bp"><label class="f" for="s-bm">Your birthday <span class="opt">(optional)</span></label><input class="in" type="date" id="s-bm">'}
    <label class="tog"><input type="checkbox" id="s-mon" ${s.monthsary !== false ? 'checked' : ''}> Count monthsaries</label><div class="err"></div><button class="btn" data-act="ssave">${first ? 'Start' : 'Save'}</button>${first ? '<button class="btn ghost" style="margin-top:10px" data-act="restore">Restore from a backup</button>' : ''}`, 'form');
@@ -1203,7 +1236,7 @@ function cleanData(d) { // only accept the shapes the app writes
   o.pins = arr(d.pins).filter(x => id(x.id)).map(x => ({ id: x.id, photo: id(x.photo) ? x.photo : '', ar: Math.min(5, Math.max(.2, num(x.ar) || 1)), title: str(x.title), note: str(x.note), url: str(x.url), tag: Object.hasOwn(PTAG, x.tag) ? x.tag : 'other', fav: !!x.fav, added: num(x.added) }));
   o.extra = arr(d.extra).filter(x => id(x.id) && /^\d{4}-\d{2}$/.test(x.mk)).map(x => ({ id: x.id, mk: x.mk, note: str(x.note) }));
   for (const [k, v] of Object.entries(d.fav || {})) if (/^\d{4}-\d{2}$/.test(k) && id(v)) o.fav[k] = v;
-  const s = d.settings || {}; o.settings = { me: str(s.me), partner: str(s.partner), first: validDate(s.first) ? s.first : '', monthsary: s.monthsary !== false, cycHome: s.cycHome !== false, cycCal: s.cycCal !== false, pinName: str(s.pinName), recapM: str(s.recapM), recapY: str(s.recapY), pinLock: !!s.pinLock, cycEmoji: oneEmoji(str(s.cycEmoji)), types: TY, off: arr((d.settings || {}).off).filter(k => k === 'church' || (k !== 'other' && (Object.hasOwn(STYPE, k) || Object.hasOwn(ICAT, k))) || TY.some(x => x.id === k)), dots: Object.fromEntries(Object.entries(s.dots || {}).filter(([k, v]) => typeof v === 'boolean' && canDot(k) && (Object.hasOwn(DOTC, k) || TY.some(x => x.id === k)))), emo: Object.fromEntries(Object.keys(EMOS).map(k => [k, oneEmoji(str((s.emo || {})[k]))]).filter(x => x[1])), week: s.week ? 1 : 0, every: Math.min(365, Math.max(1, num(s.every) | 0 || 14)), nextCheck: validDate(s.nextCheck) ? s.nextCheck : '', lastBackup: num(s.lastBackup), onboarded: true };
+  const s = d.settings || {}; o.settings = { me: str(s.me), partner: str(s.partner), first: validDate(s.first) ? s.first : '', monthsary: s.monthsary !== false, cycHome: s.cycHome !== false, cycCal: s.cycCal !== false, pinName: str(s.pinName), recapM: str(s.recapM), recapY: str(s.recapY), pinLock: !!s.pinLock, cycEmoji: oneEmoji(str(s.cycEmoji)), again: Object.fromEntries(Object.entries(s.again || {}).filter(([k, v]) => k.length < 300 && ['yes', 'no'].includes(v))), types: TY, off: arr((d.settings || {}).off).filter(k => k === 'church' || (k !== 'other' && (Object.hasOwn(STYPE, k) || Object.hasOwn(ICAT, k))) || TY.some(x => x.id === k)), dots: Object.fromEntries(Object.entries(s.dots || {}).filter(([k, v]) => typeof v === 'boolean' && canDot(k) && (Object.hasOwn(DOTC, k) || TY.some(x => x.id === k)))), emo: Object.fromEntries(Object.keys(EMOS).map(k => [k, oneEmoji(str((s.emo || {})[k]))]).filter(x => x[1])), week: s.week ? 1 : 0, every: Math.min(365, Math.max(1, num(s.every) | 0 || 14)), nextCheck: validDate(s.nextCheck) ? s.nextCheck : '', lastBackup: num(s.lastBackup), onboarded: true };
   return o;
 }
 async function readBackup(file, getPw) {
@@ -1324,7 +1357,7 @@ const seg = (box, el) => $$(`${box} button`).forEach(b => b.classList.toggle('on
 const dirty = () => { const o = $$('#sheets .ov').filter(x => !x._closing).pop(); if (o) o._dirty = true; };
 const A = {
   tab: el => go(el.dataset.tab, el.dataset.tab === 'cal' && UI.tab !== 'cal' ? { mk: curMonth() } : el.dataset.tab === 'home' && UI.tab === 'home' ? { ht: 'ov' } : { list: '', aq: '' }), hometab: el => { UI.ht = el.dataset.v; render(); }, close: el => tryClose(el.closest('.ov')), settings: openSettings, golist: el => el.dataset.v === 'pins' ? openPins() : go('lists', { list: el.dataset.v }), gomonth: el => go('cal', { mk: el.dataset.v }),
-  setup2: () => swap(() => openSetup()), cal: el => { const { v, id } = el.dataset, ov = el.closest('.ov'); if (ov && ov._dirty) return toast('Save your changes first'); openCal(v, id); }, calgo: calGo, calalt: el => calAlt(el.dataset.v),
+  setup2: () => swap(() => openSetup()), cal: el => { const { v, id } = el.dataset, ov = el.closest('.ov'); if (ov && ov._dirty) return toast('Save your changes first'); openCal(v, id); }, calgo: calGo,
   setup: () => { closeAll(); openSetup(); }, ssave: saveSetup, snooze: async () => { S.settings.snooze = Date.now(); await save('settings'); render(); },
   evadd: () => openEvent(), evedit: el => openEvent(el.dataset.id), evauto: el => viewAuto(el.dataset.id), evsave: saveEvent, evemo: el => { $('#e-emoji').value = el.dataset.v; dirty(); }, evrep: el => { EF.rep = el.dataset.v; seg('#e-rep', el); evHint(); dirty(); },
   evdel: async el => { if (!await ask('Delete this date?', 'It will stop counting.', 'Delete', true)) return; S.days = S.days.filter(d => d.id !== el.dataset.id); await save('days'); closeAll(); render(); },
@@ -1349,6 +1382,7 @@ const A = {
   mrm: el => rmExtras(el.dataset.mk, [el.dataset.id]), mrmall: el => rmExtras(el.dataset.mk, spareExtras(el.dataset.mk).map(x => x.id)),
   madd: async el => { const mk = el.dataset.mk, P = await pickPhotos(); if (!P.length) return; try { await Store.write(P.map(p => [p.id, p.data]), [], 'photos'); P.forEach(p => S.extra.push({ id: p.id, mk })); if (P.length === 1) S.fav[mk] = P[0].id; await save('extra', 'fav'); } catch (e) { return toast('Couldn’t save that photo. Your phone may be low on space.'); } closeAll(); render(); if (P.length > 1) after(() => openMonthPick(mk)); else after(() => openNote(P[0].id)); },
   wadd: () => openWishEdit(), wsave: saveWish, wopen: el => viewWish(el.dataset.id), wedit: el => { const id = el.dataset.id; swap(() => openWishEdit(id)); }, wkind: el => { UI.wk = el.dataset.v; render(); }, whist: el => { UI.wh = UI.wh === el.dataset.v ? '' : el.dataset.v; render(); }, wfk: el => { WF.kind = el.dataset.v; seg('#w-kind', el); dirty(); if (!WF.id && !WF.wt) { $('#w-wait').checked = WF.kind === 'think'; wHint(); } },
+  plopen: el => viewPlace(el.dataset.id), plsort: el => { UI.plsort = el.dataset.v; render(); }, plf: el => { UI.plf = el.dataset.v; render(); }, plagain: el => setAgain(el.dataset.id, el.dataset.v), plname: el => renamePlace(el.dataset.id), plplan: el => { const p = ourPlaces().find(x => x.k === el.dataset.id); swap(() => openPlan(null, [{ ...blankStep(), place: p.name, map: p.map }])); },
   search: openSearch, srall: el => { SRALL.add(el.dataset.v); drawSearch(); }, sropen: el => { document.activeElement && document.activeElement.blur(); SROPEN[el.dataset.v](el.dataset.id); }, memx: async () => { S.settings.otd = today(); await save('settings'); render(); },
   tagall: () => { if ($('#sheets .ov')) swap(openTags); else openTags(); }, tagset: setTag,
   dtag: el => { const x = DF.stops[+el.dataset.i], v = el.dataset.v; x.cat = x.cat === v ? '' : v; $(`[data-tags="${el.dataset.i}"]`).innerHTML = catChips(el.dataset.i, x.cat); dirty(); },
@@ -1406,7 +1440,6 @@ document.addEventListener('keydown', e => { if (lockOpen) { if (/^\d$/.test(e.ke
   if (DEMO) await window.DEMO_SEED();
   sortDates(); if (lockOn()) await showLock(); render();
   if (!S.settings.onboarded && !S.dates.length && !(isIOS && !standalone())) setTimeout(() => openSetup(true), 350);
-  if (!DEMO && window.caches) caches.delete('calfile').catch(() => {});
   setTimeout(drvAuto, 3000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(drvAuto, 1500); });
   if (!DEMO && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 })();
