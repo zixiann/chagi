@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '25'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '26'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -305,6 +305,10 @@ function vLists() {
 /* ---------- important dates ---------- */
 let EF = null;
 const EMO = ['🎂', '💗', '✈️', '🎓', '🏠', '🐶', '🎉', '💍', '🎄', '🌸'];
+function viewAuto(id) { // the ones counted from your first day
+  const ev = events().find(e => e.id === id); if (!ev) return; const n = nextOf(ev);
+  openSheet(head(esc(evTitle(ev, n))) + `<div class="sub">${longDate(n.date)} · ${inDays(n.left)}</div><div class="card"><div class="sub">Counted from your first day</div><div class="t1" style="margin-top:2px">${longDate(ev.date)}</div></div>${calBtn('day', id)}<button class="btn ghost" style="margin-top:10px" data-act="setup2">Change our first day</button>`);
+}
 function openEvent(id) {
   const ev = id ? byId(S.days, id) : { name: '', emoji: '🎂', date: '', rep: 'year', kind: 'bday' }; if (!ev) return; EF = { id, rep: ev.rep, kind: ev.kind || '' };
   openSheet(head(id ? 'Edit important date' : 'Add an important date') + `<label class="f" for="e-name">What is it?</label><div class="row-e"><input class="in emoji" id="e-emoji" value="${esc(ev.emoji)}" aria-label="Emoji"><input class="in" id="e-name" value="${esc(ev.name)}" placeholder="e.g. ${esc(pos(partner()))} birthday" autocomplete="off"></div>
@@ -312,7 +316,7 @@ function openEvent(id) {
    <label class="f" for="e-date">Date</label><input class="in" type="date" id="e-date" value="${ev.date}"><p class="hint" id="e-hint"></p>
    <div class="f">Repeats</div><div class="seg" id="e-rep">${[['year', 'Every year'], ['month', 'Every month'], ['none', 'One time']].map(([k, l]) => `<button class="${ev.rep === k ? 'on' : ''}" data-act="evrep" data-v="${k}">${l}</button>`).join('')}</div>
    <label class="tog" id="e-bd"><input type="checkbox" id="e-bday" ${ev.kind === 'bday' ? 'checked' : ''}> It’s a birthday (shows the age)</label>
-   <div class="err"></div><button class="btn" data-act="evsave">Save</button>${id ? `<button class="btn danger" data-act="evdel" data-id="${id}">Delete</button>` : ''}`, 'form'); evHint();
+   <div class="err"></div><button class="btn" data-act="evsave">Save</button>${id && nextOf(ev).left >= 0 ? calBtn('day', id) : ''}${id ? `<button class="btn danger" data-act="evdel" data-id="${id}">Delete</button>` : ''}`, 'form'); evHint();
 }
 function evHint() { const h = $('#e-hint'); if (!h) return; $('#e-bd').hidden = EF.rep !== 'year'; h.textContent = EF.rep === 'none' ? 'Counts down to a day ahead, or up from a day in the past.' : 'Use the original date, with its year, so 자기 can count how many.'; }
 async function saveEvent() {
@@ -391,6 +395,7 @@ function viewDate(id) {
    ${words('liked') ? `<div class="card" style="background:var(--inc-bg);border-color:#C3CEDD"><b style="color:var(--inc);font-size:14px">What we liked</b>${words('liked')}</div>` : ''}
    ${words('disliked') ? `<div class="card" style="background:var(--exp-bg);border-color:#F1CDC9"><b style="color:var(--exp);font-size:14px">What we didn’t like</b>${words('disliked')}</div>` : ''}
    ${!plan && !d.rating && !words('liked') && !words('disliked') ? '<p class="hint" style="margin-top:12px">No rating or notes yet. Tap Edit to add them.</p>' : ''}
+   ${d.date >= today() ? calBtn('date', id) : ''}
    <div class="row2"><button class="btn ghost sm" data-act="dedit" data-id="${id}">Edit</button><button class="btn danger sm" style="margin-top:0" data-act="ddel" data-id="${id}">Delete</button></div>`);
 }
 function openDay(iso) {
@@ -534,7 +539,7 @@ function openCheckSet() {
   const e = every(), pre = [[7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every 30 days']];
   openSheet(head('Check-in schedule') + `<label class="f" style="margin-top:0" for="cs-every">How often?</label><select class="in" id="cs-every">${pre.concat(pre.some(p => p[0] === e) ? [] : [[e, `Every ${e} days`]]).concat([[0, 'Another number of days']]).map(([v, l]) => `<option value="${v}" ${v === e ? 'selected' : ''}>${l}</option>`).join('')}</select>
    <div id="cs-cw" hidden><label class="f" for="cs-c">Number of days</label><input class="in" id="cs-c" inputmode="numeric" placeholder="e.g. 21"></div>
-   <label class="f" for="cs-next">Next check-in</label><input class="in" type="date" id="cs-next" value="${nextCheck()}"><p class="hint">자기 shows this on Home. It can’t send notifications, so add a calendar reminder if you want a nudge.</p><div class="err"></div><button class="btn" data-act="cssave">Save</button>`, 'form');
+   <label class="f" for="cs-next">Next check-in</label><input class="in" type="date" id="cs-next" value="${nextCheck()}"><p class="hint">자기 shows this on Home. It can’t send notifications, but your iPhone’s Calendar can.</p><div class="err"></div><button class="btn" data-act="cssave">Save</button>${nextCheck() >= today() ? calBtn('check') : ''}`, 'form');
 }
 
 /* ---------- date ideas ---------- */
@@ -834,6 +839,7 @@ function viewMeet(id) {
   const m = byId(S.meets, id); if (!m) return; const left = dn(m.date) - dn(today());
   openSheet(head(esc(m.title)) + `<div class="sub">${longDate(m.date)}${m.place ? ` · ${esc(m.place)}` : ''}${left > 0 ? ` · ${inDays(left)}` : ''}</div><div class="facts"><span class="pill">${esc(emo(m.kind || 'meet'))} ${esc(mkName(m.kind))}</span></div>${mapBtn(m)}
    ${m.note ? `<div class="card"><div class="sub">Notes</div><div class="why">${esc(m.note)}</div></div>` : ''}
+   ${left >= 0 ? calBtn('meet', id) : ''}
    <div class="row2"><button class="btn ghost sm" data-act="medit" data-id="${id}">Edit</button><button class="btn danger sm" style="margin-top:0" data-act="mdel" data-id="${id}">Delete</button></div>`);
 }
 let MF = null;
@@ -863,7 +869,7 @@ function openKey(id, iso) {
    <div id="k-days"></div>
    <div class="row-e"><div style="flex:1;min-width:0"><label class="f" for="k-start" id="k-ls"></label><input class="in" type="date" id="k-start" value="${k.start}"></div><div style="flex:1;min-width:0"><label class="f" for="k-end" id="k-le"></label><input class="in" type="date" id="k-end" value="${k.end || ''}"></div></div>
    <div class="row-e"><div style="flex:1;min-width:0"><label class="f" for="k-time">From <span class="opt">(optional)</span></label><input class="in" type="time" id="k-time" value="${k.time || ''}"></div><div style="flex:1;min-width:0"><label class="f" for="k-till">To <span class="opt">(optional)</span></label><input class="in" type="time" id="k-till" value="${k.till || ''}"></div></div>
-   <label class="f" for="k-note">Notes <span class="opt">(optional)</span></label><textarea class="in" id="k-note" rows="2" placeholder="e.g. Room 3-12, call her after">${esc(k.note)}</textarea><div class="err"></div><button class="btn" data-act="ksave">Save</button>${id ? `<button class="btn danger" data-act="kdel" data-id="${id}">Delete</button>` : ''}`, 'form'); drawKDays();
+   <label class="f" for="k-note">Notes <span class="opt">(optional)</span></label><textarea class="in" id="k-note" rows="2" placeholder="e.g. Room 3-12, call her after">${esc(k.note)}</textarea><div class="err"></div><button class="btn" data-act="ksave">Save</button>${id && (weekly(k) ? !k.end || k.end >= today() : endOf(k) >= today()) ? calBtn('key', id) : ''}${id ? `<button class="btn danger" data-act="kdel" data-id="${id}">Delete</button>` : ''}`, 'form'); drawKDays();
 }
 const drawKDays = () => { $('#k-hw').hidden = KF.type !== 'surprise'; const w = !!KF.rep, st = val('k-start'); if (w && KF.auto && validDate(st)) KF.days = [wdOf(st)]; const ws = S.settings.week || 0;
   $('#k-days').innerHTML = w ? `<div class="f">On</div><div class="wdays">${Array.from({ length: 7 }, (_, i) => (i + ws) % 7).map(d => `<button class="${KF.days.includes(d) ? 'on' : ''}" data-act="kday" data-v="${d}" aria-pressed="${KF.days.includes(d)}">${WD[d]}</button>`).join('')}</div>` : ''; $('#k-ls').textContent = w ? 'Starts' : 'First day'; $('#k-le').innerHTML = `${w ? 'Until' : 'Last day'} <span class="opt">(optional)</span>`; };
@@ -967,6 +973,59 @@ function openRecap(per) {
 function vRecaps() {
   const { M, Y } = recapPeriods(), row = per => { const R = recap(per); return `<button class="tx" data-act="recap" data-v="${per}"><span class="ic">${R.yr ? '🎆' : R.L.some(d => d.photos.length) ? ph(favOf(per) || R.L.find(d => d.photos.length).photos[0]) : '💗'}</span><span class="m"><div class="t1">${R.name}${R.open ? ' so far' : ''}</div><div class="t2">${pl(R.L.length, 'date')}${R.L.length > 1 && R.most ? ' · Mostly ' + esc(R.most.toLowerCase()) : R.best ? ' · ' + esc(R.best.title) : ''}</div></span>${R.avg ? hearts(R.avg) : ''}</button>`; };
   return `<h1 style="margin-top:0">Recaps</h1><div class="sub">A look back at every month and year. Last month’s also pops up on Home when a new month starts.</div>${Y.length ? Y.map(y => `<h2 class="yr">${y}</h2><div class="card list">${row(y)}${M.filter(m => m.startsWith(y)).map(row).join('')}</div>`).join('') : '<div class="empty">Log a few dates and your first recap will appear here.</div>'}`;
+}
+
+/* ---------- add to the phone's calendar ----------
+   Makes a small calendar file on this phone and hands it to the phone's own Calendar. Nothing goes online. */
+const calEsc = t => String(t || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, m => '\\' + m);
+function calFold(line) { // calendar files want lines of at most 75 bytes, without cutting a character in half
+  const out = []; let cur = '', n = 0; for (const c of line) { const b = enc.encode(c).length; if (n + b > 73) { out.push(cur); cur = ' '; n = 1; } cur += c; n += b; } return [...out, cur].join('\r\n');
+}
+const calDay = iso => iso.replace(/-/g, ''), calTime = (iso, t) => `${calDay(iso)}T${t.replace(':', '')}00`;
+const calLater = (iso, t, mins) => { const [h, m] = t.split(':').map(Number), x = h * 60 + m + mins; return [addDays(iso, Math.floor(x / 1440)), `${pad(Math.floor(x % 1440 / 60))}:${pad(x % 60)}`]; };
+const lastDays = d => d < 29 ? `BYMONTHDAY=${d}` : `BYMONTHDAY=${[28, 29, 30, 31].filter(x => x <= d).join(',')};BYSETPOS=-1`; // short months use their last day, same as the app
+/* what goes in the calendar: { name, start, end, time, till, tillOn, rule, skip, place, note, when, hide } */
+const CALOF = {
+  date: id => { const d = byId(S.dates, id), L = stopsOf(d), T = L.map(x => x.time).filter(Boolean).sort(), p = planOf(d), z = T.length ? calLater(d.date, T[T.length - 1], 90) : [];
+    return { name: `Date: ${d.title}`, start: d.date, time: T[0] || '', till: z[1] || '', tillOn: z[0], place: d.place, note: p ? planText(p) : d.map || '' }; },
+  meet: id => { const m = byId(S.meets, id); return { name: m.title, start: m.date, place: m.place, note: [m.note, m.map].filter(Boolean).join('\n') }; },
+  day: id => { const e = events().find(x => x.id === id), n = nextOf(e), [, m, d] = parts(e.date); return { name: e.name, start: n.date, when: evTitle(e, n), rule: e.rep === 'year' ? `FREQ=YEARLY;BYMONTH=${m};${m === 2 && d === 29 ? 'BYMONTHDAY=-1' : `BYMONTHDAY=${d}`}` : e.rep === 'month' ? `FREQ=MONTHLY;${lastDays(d)}` : '', reps: { year: 'Every year', month: 'Every month' }[e.rep] }; },
+  key: id => { const k = byId(S.sched, id), who = k.who === 'her' ? `${partner()}: ` : '', w = weekly(k); let start = k.start; if (w) while (!isOn({ ...k, skip: [], end: '' }, start)) start = addDays(start, 1);
+    return { name: who + k.title, start, end: w ? '' : k.end, time: k.time, till: k.till, note: k.note, hide: secret(k), skip: w ? (k.skip || []) : [], reps: w ? rangeText({ ...k, time: '' }) : '', rule: w ? `FREQ=WEEKLY;INTERVAL=${k.rep === 'week2' ? 2 : 1};WKST=MO;BYDAY=${k.days.map(d => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',')}${k.end ? `;UNTIL=${calDay(k.end)}${k.time ? 'T235959' : ''}` : ''}` : '' }; },
+  check: () => ({ name: `Check-in with ${obj(partner())}`, start: nextCheck() })
+};
+const CALAL = t => t ? [['', 'No alert'], ['-PT0S', 'When it starts'], ['-PT30M', '30 minutes before'], ['-PT1H', '1 hour before'], ['-PT2H', '2 hours before'], ['-P1D', '1 day before'], ['-P7D', '1 week before']] : [['', 'No alert'], ['PT9H', 'On the day, 9 am'], ['-PT15H', 'The day before, 9 am'], ['-PT63H', '3 days before, 9 am'], ['-PT159H', '1 week before, 9 am']];
+function calFile(c) {
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Chagi//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${uid()}@chagi`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `SUMMARY:${calEsc(c.name)}`];
+  if (c.time) { const last = c.end && c.end > c.start ? c.end : c.start; let e = c.till ? [c.tillOn || (last === c.start && c.till <= c.time ? addDays(last, 1) : last), c.till] : last > c.start ? [last, c.time] : calLater(c.start, c.time, 60); L.push(`DTSTART:${calTime(c.start, c.time)}`, `DTEND:${calTime(...e)}`); }
+  else L.push(`DTSTART;VALUE=DATE:${calDay(c.start)}`, `DTEND;VALUE=DATE:${calDay(addDays(c.end && c.end > c.start ? c.end : c.start, 1))}`);
+  if (c.rule) L.push(`RRULE:${c.rule}`); (c.skip || []).forEach(d => L.push(c.time ? `EXDATE:${calTime(d, c.time)}` : `EXDATE;VALUE=DATE:${calDay(d)}`));
+  if (c.place) L.push(`LOCATION:${calEsc(c.place)}`); if (c.note) L.push(`DESCRIPTION:${calEsc(c.note)}`);
+  [c.alert, c.alert2].filter(Boolean).forEach(a => L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${calEsc(c.name)}`, `TRIGGER:${a}`, 'END:VALARM'));
+  return [...L, 'END:VEVENT', 'END:VCALENDAR'].map(calFold).join('\r\n') + '\r\n';
+}
+const calBtn = (kind, id = '') => `<button class="btn ghost" style="margin-top:10px" data-act="cal" data-v="${kind}" data-id="${esc(id)}">🔔 Add to iPhone Calendar</button>`;
+let CL = null;
+function openCal(kind, id) {
+  const c = CALOF[kind](id); if (!c || !c.start) return; CL = c; const al = (n, on) => `<select class="in" id="${n}">${CALAL(c.time).map(([v, l]) => `<option value="${v}" ${v === on ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  openSheet(head('Add to Calendar') + `<div class="card" style="margin-top:0"><div class="t1" style="font-size:17px">${esc(c.reps || longDate(c.start))}</div><div class="sub">${esc([c.reps ? `Next on ${shortDate(c.start)}` : WD[wdOf(c.start)], c.end && c.end > c.start ? `Until ${shortDate(c.end)}` : '', c.time ? time12(c.time) : 'All day'].filter(Boolean).join(' · '))}</div></div>
+   <div id="cl-nw"><label class="f" for="cl-n">Name in your calendar</label><input class="in" id="cl-n" value="${esc(c.name)}" autocomplete="off"></div>
+   <label class="tog"><input type="checkbox" id="cl-hide" ${c.hide ? 'checked' : ''}> Keep it private</label><p class="hint">Only says “Private”, with no place or notes. Alerts can show on your lock screen.</p>
+   <label class="f" for="cl-a">Remind me</label>${al('cl-a', c.time ? '-PT1H' : 'PT9H')}<label class="f" for="cl-b">Remind me again <span class="opt">(optional)</span></label>${al('cl-b', c.rule && !c.time ? '-PT159H' : '')}
+   <div class="err"></div><button class="btn" data-act="calgo">Open in Calendar</button><div id="cl-alt" hidden><p class="hint" style="margin-top:14px">Your iPhone should show the event with an Add button. If nothing happened, try another way.</p><button class="btn ghost sm" data-act="calalt" data-v="2">Try another way</button><button class="btn ghost sm" style="margin-top:8px" data-act="calalt" data-v="3">Share the file instead</button></div>
+   <p class="hint" style="margin-top:14px">Pick a calendar only you can see if it’s a secret. If you change this in 자기 later, change it in Calendar too.</p>`, 'calsheet'); calHide();
+}
+const calHide = () => { $('#cl-nw').hidden = $('#cl-hide').checked; };
+function calText() { const hide = $('#cl-hide').checked, a = val('cl-a'), b = val('cl-b'); return calFile({ ...CL, name: hide ? 'Private' : val('cl-n') || CL.name, place: hide ? '' : CL.place, note: hide ? '' : CL.note, alert: a, alert2: b === a ? '' : b }); }
+const calBlob = () => new Blob([calText()], { type: 'text/calendar;charset=utf-8' });
+function calGo() { // straight from the tap, or the iPhone ignores it
+  if (DEMO) return toast('This works in the real app, not in this preview'); $('#cl-alt').hidden = false;
+  if (isIOS) { const u = URL.createObjectURL(calBlob()); setTimeout(() => URL.revokeObjectURL(u), 120000); location.href = u; } else dl(calBlob(), 'event.ics');
+}
+async function calAlt(n) {
+  if (n === '3') { const f = new File([calText()], 'event.ics', { type: 'text/calendar' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} } else dl(f, 'event.ics'); return; }
+  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return toast('Close 자기 fully, open it again, then try this'); // the offline helper answers this link, so it never leaves the phone
+  await caches.delete('calfile'); const url = `./cal/${uid()}.ics`; await (await caches.open('calfile')).put(url, new Response(calText(), { headers: { 'Content-Type': 'text/calendar; charset=utf-8' } })); location.href = url;
 }
 
 /* ---------- search ----------
@@ -1265,8 +1324,9 @@ const seg = (box, el) => $$(`${box} button`).forEach(b => b.classList.toggle('on
 const dirty = () => { const o = $$('#sheets .ov').filter(x => !x._closing).pop(); if (o) o._dirty = true; };
 const A = {
   tab: el => go(el.dataset.tab, el.dataset.tab === 'cal' && UI.tab !== 'cal' ? { mk: curMonth() } : el.dataset.tab === 'home' && UI.tab === 'home' ? { ht: 'ov' } : { list: '', aq: '' }), hometab: el => { UI.ht = el.dataset.v; render(); }, close: el => tryClose(el.closest('.ov')), settings: openSettings, golist: el => el.dataset.v === 'pins' ? openPins() : go('lists', { list: el.dataset.v }), gomonth: el => go('cal', { mk: el.dataset.v }),
+  setup2: () => swap(() => openSetup()), cal: el => { const { v, id } = el.dataset, ov = el.closest('.ov'); if (ov && ov._dirty) return toast('Save your changes first'); openCal(v, id); }, calgo: calGo, calalt: el => calAlt(el.dataset.v),
   setup: () => { closeAll(); openSetup(); }, ssave: saveSetup, snooze: async () => { S.settings.snooze = Date.now(); await save('settings'); render(); },
-  evadd: () => openEvent(), evedit: el => openEvent(el.dataset.id), evauto: () => openSetup(), evsave: saveEvent, evemo: el => { $('#e-emoji').value = el.dataset.v; dirty(); }, evrep: el => { EF.rep = el.dataset.v; seg('#e-rep', el); evHint(); dirty(); },
+  evadd: () => openEvent(), evedit: el => openEvent(el.dataset.id), evauto: el => viewAuto(el.dataset.id), evsave: saveEvent, evemo: el => { $('#e-emoji').value = el.dataset.v; dirty(); }, evrep: el => { EF.rep = el.dataset.v; seg('#e-rep', el); evHint(); dirty(); },
   evdel: async el => { if (!await ask('Delete this date?', 'It will stop counting.', 'Delete', true)) return; S.days = S.days.filter(d => d.id !== el.dataset.id); await save('days'); closeAll(); render(); },
   mon: el => { UI.mk = shiftMonth(UI.mk, +el.dataset.n); render(); }, monnow: () => { UI.mk = curMonth(); render(); }, day: el => openDay(el.dataset.d), dayadd: el => { const d = el.dataset.d; swap(() => openAdd(d)); },
   dotset: el => { $$('button', el.parentNode).forEach(b => b.classList.toggle('on', b === el)); dirty(); },
@@ -1328,7 +1388,7 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('.sug') &&
 document.addEventListener('input', e => { const x = e.target; if (x.matches(PLACEIN)) setTimeout(() => { if (x.isConnected && document.activeElement === x) showSug(x); }); if (x.classList.contains('emoji') && !e.isComposing) { const v = oneEmoji(x.value); if (v && v !== x.value) x.value = v; } if (x.dataset.ds && DF) DF.stops[+x.dataset.i][x.dataset.ds] = x.value; if (x.dataset.ps && PF) { const st = PF.steps[+x.dataset.i]; st[x.dataset.ps] = x.dataset.ps === 'cost' ? readCost(x.value) : x.value; if (x.dataset.ps === 'title') delete st.ideaId; drawCost(); } if (x.id === 'm-title' && MF && MF.auto) setMeetKind(autoKind(x.value)); if (x.id === 'sr-q') { UI.sq = x.value; SRALL = new Set(); drawSearch(); } if (x.id === 'a-q') { UI.aq = x.value; const q = x.value.trim().toLowerCase(); $('#a-list').innerHTML = aboutList(S.about.filter(a => (a.label + ' ' + a.value).toLowerCase().includes(q))); } if (e.target.id === 'w-price') wHint(); if (e.target.id === 'cs-c') { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 365 && lastCheck()) $('#cs-next').value = addDays(lastCheck(), n); } });
 document.addEventListener('change', async e => {
   const el = e.target;
-  if (el.dataset.cyc) { S.settings[el.dataset.cyc] = el.checked; await save('settings'); } else if (el.id === 'd-date') datePlan(); else if (el.id === 'k-start') drawKDays(); else if (el.id === 'p-date') showClash('p-clash', el.value); else if (el.id === 'w-wait') { WF.wt = true; wHint(); } else if (el.id === 'w-url') { if (!val('w-store') && el.value.trim()) $('#w-store').value = storeFrom(fixUrl(el.value.trim())); }
+  if (el.dataset.cyc) { S.settings[el.dataset.cyc] = el.checked; await save('settings'); } else if (el.id === 'd-date') datePlan(); else if (el.id === 'cl-hide') calHide(); else if (el.id === 'k-start') drawKDays(); else if (el.id === 'p-date') showClash('p-clash', el.value); else if (el.id === 'w-wait') { WF.wt = true; wHint(); } else if (el.id === 'w-url') { if (!val('w-store') && el.value.trim()) $('#w-store').value = storeFrom(fixUrl(el.value.trim())); }
   else if (el.id === 'c-date') { if (!CF.touched && validDate(el.value)) $('#c-next').value = addDays(el.value, every()); checkNx(); } else if (el.id === 'c-next') CF.touched = true; else if (el.id === 'c-counts') checkNx();
   else if (el.id === 'cs-every') { $('#cs-cw').hidden = el.value !== '0'; if (+el.value && lastCheck()) { $('#cs-next').value = addDays(lastCheck(), +el.value); } }
   else if (el.id === 'dv-on') { DRV.on = el.checked; await drvSave(); toast(el.checked ? 'Daily backups on' : 'Daily backups paused'); }
@@ -1346,6 +1406,7 @@ document.addEventListener('keydown', e => { if (lockOpen) { if (/^\d$/.test(e.ke
   if (DEMO) await window.DEMO_SEED();
   sortDates(); if (lockOn()) await showLock(); render();
   if (!S.settings.onboarded && !S.dates.length && !(isIOS && !standalone())) setTimeout(() => openSetup(true), 350);
+  if (!DEMO && window.caches) caches.delete('calfile').catch(() => {});
   setTimeout(drvAuto, 3000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(drvAuto, 1500); });
   if (!DEMO && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 })();
