@@ -1,6 +1,6 @@
 // 자기 offline cache. Bump VERSION whenever you upload new files.
 const PREFIX = 'chagi-';
-const VERSION = PREFIX + 'v23';
+const VERSION = PREFIX + 'v24';
 const ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon-2.png'];
 
 self.addEventListener('install', e => {
@@ -13,10 +13,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  // Network first so updates arrive, saved copy when offline.
-  e.respondWith(
-    fetch(req, { cache: 'no-cache' })
-      .then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; })
-      .catch(() => caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true })).then(hit => hit || (req.mode === 'navigate' ? caches.open(VERSION).then(c => c.match('./index.html')) : Response.error())))
-  );
+  // Network first so updates arrive. The saved copy is used when offline, or when the signal is too weak to answer in 4 seconds.
+  const saved = () => caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || (req.mode === 'navigate' ? c.match('./index.html') : undefined)));
+  const net = fetch(req, { cache: 'no-cache' }).then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; });
+  const slow = new Promise(done => setTimeout(() => saved().then(hit => { if (hit) done(hit); }), 4000));
+  e.respondWith(Promise.race([net, slow]).catch(() => saved().then(hit => hit || Response.error())));
 });

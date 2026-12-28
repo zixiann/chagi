@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '23'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '24'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -40,7 +40,6 @@ function span(a, b) { // years, months, days between two dates
   if (at(months) > b) months--;
   return { y: Math.floor(months / 12), m: months % 12, d: dn(b) - dn(at(months)) };
 }
-const spanText = o => [o.y && pl(o.y, 'year'), o.m && pl(o.m, 'month'), o.d && pl(o.d, 'day')].filter(Boolean).join(', ') || 'Day one';
 
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -81,7 +80,7 @@ let persistAsked = false;
 async function save(...keys) {
   if (!keys.length) keys = Object.keys(KEYS);
   try { await Store.write(keys.map(k => [k, S[k]])); }
-  catch (e) { toast('Couldn’t save: ' + (e.message || e.name)); throw e; }
+  catch (e) { toast('Couldn’t save: ' + (e.message || e.name)); try { for (const k of keys) { const v = await Store.get(k); S[k] = v === undefined ? blank()[k] : v; } sortDates(); } catch (x) {} throw e; }
   if (!persistAsked && navigator.storage && navigator.storage.persist) { persistAsked = true; navigator.storage.persist().catch(() => {}); }
 }
 
@@ -122,11 +121,11 @@ const closeAll = () => $$('#sheets .ov').forEach(o => closeSheet(o));
 async function tryClose(ov) { ov = ov || $$('#sheets .ov').filter(o => !o._closing).pop(); if (ov && ov._stay) return; if (ov && ov._dirty && ov.classList.contains('form') && !await ask('Discard your changes?', 'What you typed here won’t be saved.', 'Discard', true)) return; closeSheet(ov); }
 function ask(title, msg, ok = 'OK', danger = false, cancel = 'Cancel', extra = '') { // extra: html shown under the message; such a sheet only closes by its button
   return new Promise(res => { const ov = openSheet(`<h2 style="font-size:20px;margin:6px 0 6px">${esc(title)}</h2><div class="sub" style="white-space:pre-line">${esc(msg)}</div>${extra}<button class="btn ${danger ? 'danger' : ''}" data-y style="margin-top:18px">${esc(ok)}</button>${cancel ? `<button class="btn ghost" data-n style="margin-top:10px">${esc(cancel)}</button>` : ''}`, 'ask');
-    ov._stay = !!extra; ov._done = v => { ov._done = null; res(v); }; $('[data-y]', ov).onclick = () => { ov._done(true); closeSheet(ov); }; if (cancel) $('[data-n]', ov).onclick = () => closeSheet(ov); });
+    ov._stay = !!extra; ov._done = v => { ov._done = null; res(v); }; $('[data-y]', ov).onclick = () => { if (ov._done) ov._done(true); closeSheet(ov); }; if (cancel) $('[data-n]', ov).onclick = () => closeSheet(ov); });
 }
 function askText(title, msg, o = {}) {
   return new Promise(res => { const ov = openSheet(`<h2 style="font-size:20px;margin:6px 0 6px">${esc(title)}</h2><div class="sub" style="margin-bottom:12px">${esc(msg)}</div><input class="in" id="ask-in" type="${o.type || 'text'}" ${o.num ? 'inputmode="numeric"' : ''} autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${esc(title)}"><button class="btn" data-y>${esc(o.ok || 'OK')}</button><button class="btn ghost" data-n style="margin-top:10px">Cancel</button>`, 'ask');
-    const inp = $('#ask-in', ov); setTimeout(() => inp.focus(), 280); const go = () => { ov._done(inp.value); closeSheet(ov); };
+    const inp = $('#ask-in', ov); setTimeout(() => inp.focus(), 280); const go = () => { if (ov._done) ov._done(inp.value); closeSheet(ov); };
     ov._done = v => { ov._done = null; res(v === false ? null : v); }; $('[data-y]', ov).onclick = go; $('[data-n]', ov).onclick = () => closeSheet(ov); inp.onkeydown = e => { if (e.key === 'Enter') go(); }; });
 }
 const val = id => { const e = $$('#' + id).pop(); return e ? e.value.trim() : ''; };
@@ -225,7 +224,7 @@ function vHome() {
   ${rev.slice(0, 2).map(d => `<div class="banner"><div class="bt"><b>How was ${esc(d.title)}?</b>${shortDate(d.date)}${d.place ? ` · ${esc(d.place)}` : ''}<div class="acts"><button data-act="dedit" data-id="${d.id}">Rate it</button><button class="g" data-act="drev" data-id="${d.id}">Not now</button></div></div></div>`).join('')}
   ${!DEMO && old && big && Date.now() - (s.snooze || 0) > 7 * DAY ? `<div class="banner"><div class="bt"><b>${s.lastBackup ? 'It’s been a month since your last backup' : 'You haven’t backed up yet'}</b>Your phone holds the only copy.<div class="acts"><button data-act="backup">Back up now</button><button class="g" data-act="snooze">Later</button></div></div></div>` : ''}
   <div class="card"><div class="card-h"><h3>Coming up</h3><button class="link" data-act="tab" data-tab="days">${L.length ? 'View all' : 'Open'}</button></div>
-   ${[...plan.map(d => ({ left: dn(d.date) - dn(t), h: `<button class="tx" data-act="dopen" data-id="${d.id}"><span class="ic">💗</span><span class="m"><div class="t1">${esc(d.title)}</div><div class="t2">${esc(['Date', shortDate(d.date), d.place].filter(Boolean).join(' · '))}</div></span>${cd(dn(d.date) - dn(t))}</button>` })), ...S.meets.filter(m => m.date > t).map(m => ({ left: dn(m.date) - dn(t), h: meetRow(m) })), ...S.sched.filter(k => weekly(k) ? isOn(k, t) : endOf(k) >= t).map(k => ({ left: weekly(k) ? 0 : Math.max(0, dn(k.start) - dn(t)), h: keyRow(k) })), ...L.filter(x => x.n.left >= 0 && x.ev.id !== top1).map(x => ({ left: x.n.left, h: evRow(x) }))].sort((a, b) => a.left - b.left).slice(0, 6).map(x => x.h).join('') || (plan.length ? '' : '<div class="sub">Birthdays, trips, anything you’re counting down to.</div>')}
+   ${[...plan.map(d => ({ left: dn(d.date) - dn(t), h: `<button class="tx" data-act="dopen" data-id="${d.id}"><span class="ic">💗</span><span class="m"><div class="t1">${esc(d.title)}</div><div class="t2">${esc(['Date', shortDate(d.date), d.place].filter(Boolean).join(' · '))}</div></span>${cd(dn(d.date) - dn(t))}</button>` })), ...S.meets.filter(m => m.date >= t).map(m => ({ left: dn(m.date) - dn(t), h: meetRow(m) })), ...S.sched.filter(k => weekly(k) ? isOn(k, t) : endOf(k) >= t).map(k => ({ left: weekly(k) ? 0 : Math.max(0, dn(k.start) - dn(t)), h: keyRow(k) })), ...L.filter(x => x.n.left >= 0 && x.ev.id !== top1).map(x => ({ left: x.n.left, h: evRow(x) }))].sort((a, b) => a.left - b.left).slice(0, 6).map(x => x.h).join('') || (plan.length ? '' : '<div class="sub">Birthdays, trips, anything you’re counting down to.</div>')}
    <button class="btn ghost sm" style="margin-top:8px" data-act="evadd">＋ Add an important date</button></div>`;
   const dates = () => `<div class="card"><div class="card-h"><h3>This month</h3><button class="link" data-act="gomonth" data-v="${curMonth()}">Calendar</button></div>
    <div style="font-weight:700;font-size:17px">Met on ${pl(metDays(curMonth()).size, 'day')}</div><div class="sub">${[M.length ? `${pl(M.length, 'date')}${avg(M) ? `, rated ${avg(M)} on average` : ''}` : 'No dates yet', lastMet() ? `Last met ${inDays(dn(lastMet()) - dn(t)).toLowerCase()}` : ''].filter(Boolean).join(' · ')}</div>
@@ -368,9 +367,9 @@ const datePlan = () => { const later = val('d-date') > today(); $('#d-plan').hid
 async function saveDate() {
   const stops = DF.stops.map(x => ({ ...x, title: x.title.trim(), place: (x.place || '').trim(), map: readMap(x.map) })).filter(x => x.title || x.place || x.map !== '' || x.rating || x.liked || x.disliked); if (stops.some(x => !x.title)) return setErr('Say what you did at each stop.'); if (stops.some(x => x.map === null)) return setErr(MAPERR); const title = stops.length > 1 ? val('d-name') || stopsName(stops) : stops.length ? stops[0].title : '', date = val('d-date'); if (!title) return setErr('Say what you did.'); if (!validDate(date)) return setErr('Pick a day.');
   const later = date > today(), old = DF.id && byId(S.dates, DF.id), ids = DF.photos.map(p => p.id), cov = DF.cov, btn = $('#d-save'); btn.disabled = true;
-  const many = stops.length > 1, one = stops[0], had = old && old.stops && old.stops.length > 1, txt = x => (x || '').trim();
-  const data = { title, date, place: [...new Set(stops.map(x => x.place).filter(Boolean))].join(', '), map: many ? '' : one.map, cat: many ? '' : one.cat || '', rating: dayRating(stops) || (many && had ? old.rating : 0), liked: many ? (had ? old.liked : '') : txt(one.liked), disliked: many ? (had ? old.disliked : '') : txt(one.disliked),
-    stops: many ? stops.map(x => ({ title: x.title, place: x.place, map: x.map, cat: x.cat || '', time: x.time || '', rating: x.rating || 0, liked: txt(x.liked), disliked: txt(x.disliked), ...(x.ideaId ? { ideaId: x.ideaId } : {}) })) : [], photos: ids, ...(cov ? { cov } : {}) };
+  const many = stops.length > 1, one = stops[0], had = old && old.stops && old.stops.length > 1, whole = had && !old.stops.some(x => x.rating),  txt = x => (x || '').trim();
+  const data = { title, date, place: [...new Set(stops.map(x => x.place).filter(Boolean))].join(', '), map: many ? '' : one.map, cat: many ? '' : one.cat || '', rating: dayRating(stops) || (many && whole ? old.rating : 0), liked: many ? (had ? old.liked : '') : txt(one.liked), disliked: many ? (had ? old.disliked : '') : txt(one.disliked),
+    stops: many ? stops.map(x => ({ title: x.title, place: x.place, map: x.map, cat: x.cat || '', time: x.time || '', rating: x.rating || 0, liked: txt(x.liked), disliked: txt(x.disliked), ...(x.ideaId ? { ideaId: x.ideaId } : {}) })) : old && planOf(old) && planOf(old).steps.length > 1 ? [{ title: one.title, place: one.place, map: one.map, cat: one.cat || '', time: one.time || '', rating: one.rating || 0, liked: txt(one.liked), disliked: txt(one.disliked), ...(one.ideaId ? { ideaId: one.ideaId } : {}) }] : [], photos: ids, ...(cov ? { cov } : {}) };
   try { // photos first, then the entry that points at them
     const fresh = DF.photos.filter(p => p.data); if (fresh.length) await Store.write(fresh.map(p => [p.id, p.data]), [], 'photos');
     let gone = [];
@@ -482,7 +481,7 @@ async function saveWish() {
   const name = val('w-name'); if (!name) return setErr('Say what it is.'); const price = toPrice(val('w-price')), url = fixUrl(val('w-url')), wait = $('#w-wait').checked, old = WF.id && byId(S.wish, WF.id), now = Date.now();
   const data = { name, price, url, store: val('w-store') || (url ? storeFrom(url) : ''), why: val('w-why'), photo: WF.photo, kind: WF.kind, occ: val('w-occ') };
   if (!wait) data.readyAt = data.waitFrom = 0; else if (!old || !old.readyAt || old.price !== price) { data.waitFrom = old && old.waitFrom || now; data.readyAt = data.waitFrom + waitDaysFor(price) * DAY; }
-  if (old) Object.assign(old, data); else S.wish.unshift({ id: uid(), added: now, status: 'open', ...data }); await save('wish'); closeAll(); go('lists', { list: 'wish' }); toast('Saved');
+  if (old) Object.assign(old, data); else S.wish.unshift({ id: uid(), added: now, status: 'open', ...data }); await save('wish'); if (UI.wk !== WF.kind) UI.wk = 'all'; closeAll(); go('lists', { list: 'wish' }); toast('Saved');
 }
 function viewWish(id) {
   const w = byId(S.wish, id); if (!w) return; const st = wState(w), o = occasion(w), link = safeUrl(w.url);
@@ -498,7 +497,7 @@ function viewWish(id) {
 /* ---------- check-ins ---------- */
 const CSEC = [['good', 'Going well'], ['work', 'To work on'], ['agreed', 'What we agreed to do'], ['notes', 'Important to remember']];
 function vChecks() {
-  const n = nextCheck(), op = openAgreed(), L = [...S.checks].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created);
+  const op = openAgreed(), L = [...S.checks].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created);
   return checkCard().replace('<button class="link" data-act="golist" data-v="checks">View all</button>', `<span class="pill">Every ${pl(every(), 'day')}</span>`) + `
   ${op.length ? `<div class="dh">Still open</div><div class="card list">${op.map(({ c, a, i }) => `<label class="wq"><input type="checkbox" data-agree="${c.id}" data-i="${i}"><span>${esc(a.t)}<small>From ${shortDate(c.date)}</small></span></label>`).join('')}</div>` : ''}
   ${L.length ? `<div class="dh">Past conversations</div><div class="card list">${L.map(c => { const first = [...c.good, ...c.work, ...c.agreed.map(a => a.t), ...c.notes][0] || ''; return `<button class="tx" data-act="copen" data-id="${c.id}"><span class="ic">${c.counts ? '📩' : '📝'}</span><span class="m"><div class="t1">${c.title ? esc(c.title) : c.counts ? 'Check-in' : 'Conversation'}</div><div class="t2">${esc([shortDate(c.date), first].filter(Boolean).join(' · '))}</div></span></button>`; }).join('')}</div>` : '<div class="empty">After you talk, write down what matters.<br>Next time you’ll know where you left off.</div>'}`;
@@ -550,6 +549,7 @@ const dayCost = st => ({ sum: round2(st.reduce((a, x) => a + (hasCost(x.cost) ? 
 function costLine(st) { const c = dayCost(st); if (!c.known) return ''; return `<div class="total"><span>Expected cost<small>${[c.sum ? `About ${costText(round2(c.sum / 2))} each` : '', c.left ? `${pl(c.left, 'stop')} without a cost` : ''].filter(Boolean).join(' · ') || 'For both of you'}</small></span><b>${c.sum ? costText(c.sum) : c.left ? '$0' : 'Free'}</b></div>`; }
 const iRow = i => { const st = ideaState(i), d = i.dateId && byId(S.dates, i.dateId); return `<button class="tx" data-act="iopen" data-id="${i.id}"><span class="ic">${esc(tagOf(i.cat)[0])}</span><span class="m"><div class="t1">${esc(i.title)}</div><div class="t2">${esc([st === 'plan' ? `Planned for ${shortDate(d.date)}` : st === 'done' && d ? `Did it ${shortDate(d.date)}` : '', i.place, costText(i.cost)].filter(Boolean).join(' · ') || tagOf(i.cat)[1])}</div></span>${st === 'done' && d ? hearts((stopsOf(d).find(x => x.ideaId === i.id) || {}).rating || d.rating) : ''}</button>`; };
 function vIdeas() {
+  if (UI.cat && !S.ideas.some(i => i.cat === UI.cat)) UI.cat = '';
   const F = S.ideas.filter(i => !UI.cat || i.cat === UI.cat), by = s => F.filter(i => ideaState(i) === s), o = by('open'), p = by('plan'), d = by('done'), used = allTypes('cat').filter(k => S.ideas.some(i => i.cat === k));
   return `<div class="row-e" style="margin-top:16px"><button class="btn" style="margin:0" data-act="iadd">＋ Add an idea</button>${o.length > 1 ? '<button class="btn ghost" style="margin:0" data-act="irand">Pick one for us</button>' : ''}</div>
   ${used.length > 1 ? `<div class="chips filt"><button class="chip ${UI.cat ? '' : 'on'}" data-act="icat" data-v="">All</button>${used.map(k => `<button class="chip ${UI.cat === k ? 'on' : ''}" data-act="icat" data-v="${k}">${esc(catText(k))}</button>`).join('')}</div>` : ''}
@@ -570,7 +570,7 @@ function openIdea(id) {
    <label class="f" for="i-url">Link <span class="opt">(optional)</span></label><input class="in" id="i-url" value="${esc(i.url)}" autocomplete="off" autocapitalize="none" inputmode="url">
    <label class="f" for="i-notes">Notes <span class="opt">(optional)</span></label><textarea class="in" id="i-notes" rows="3">${esc(i.notes)}</textarea><div class="err"></div><button class="btn" data-act="isave">Save</button>`, 'form');
 }
-async function saveIdea() { const title = val('i-title'); if (!title) return setErr('Say what the idea is.'); const map = readMap(val('i-map')); if (map === null) return setErr(MAPERR); const data = { title, map, cat: IF.cat, cost: readCost(val('i-cost')), when: IF.when, place: val('i-place'), url: fixUrl(val('i-url')), notes: val('i-notes') }; if (IF.id) Object.assign(byId(S.ideas, IF.id), data); else S.ideas.unshift({ id: uid(), added: Date.now(), ...data }); await save('ideas'); closeAll(); go('lists', { list: 'ideas' }); toast('Saved'); }
+async function saveIdea() { const title = val('i-title'); if (!title) return setErr('Say what the idea is.'); const map = readMap(val('i-map')); if (map === null) return setErr(MAPERR); const data = { title, map, cat: IF.cat, cost: readCost(val('i-cost')), when: IF.when, place: val('i-place'), url: fixUrl(val('i-url')), notes: val('i-notes') }; if (IF.id) Object.assign(byId(S.ideas, IF.id), data); else S.ideas.unshift({ id: uid(), added: Date.now(), ...data }); await save('ideas'); if (UI.cat !== IF.cat) UI.cat = ''; closeAll(); go('lists', { list: 'ideas' }); toast('Saved'); }
 function viewIdea(id, picked) {
   const i = byId(S.ideas, id); if (!i) return; const st = ideaState(i), d = i.dateId && byId(S.dates, i.dateId), link = safeUrl(i.url);
   openSheet(head(picked ? 'How about this?' : esc(i.title)) + `<div class="card" style="margin-top:0"><div style="font-size:34px;line-height:1.2">${esc(tagOf(i.cat)[0])}</div>${picked ? `<div style="font-size:20px;font-weight:700;margin-top:4px">${esc(i.title)}</div>` : ''}<div class="facts"><span class="pill">${esc(tagOf(i.cat)[1])}</span>${i.place ? `<span class="pill">${esc(i.place)}</span>` : ''}${hasCost(i.cost) ? `<span class="pill">${costText(i.cost)}${i.cost ? ' for two' : ''}</span>` : ''}</div>${i.notes ? `<div class="why" style="margin-top:10px">${esc(i.notes)}</div>` : ''}${mapBtn(i)}${link ? `<a class="btn ghost sm" style="margin-top:12px" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ''}</div>
@@ -821,7 +821,7 @@ const hoursText = k => k.time ? time12(k.time) + (k.till ? ` to ${time12(k.till)
 const daysText = k => andList([1, 2, 3, 4, 5, 6, 0].filter(d => k.days.includes(d)).map(d => WD[d]));
 const rangeText = k => [weekly(k) ? `Every ${k.rep === 'week2' ? 'second ' : ''}${daysText(k)}` : k.end && k.end > k.start ? `${shortDate(k.start)} to ${shortDate(k.end)}` : shortDate(k.start), hoursText(k)].filter(Boolean).join(', ');
 const keyRow = (k, iso) => { iso = typeof iso === 'string' ? iso : ''; const t = today(), on = isOn(k, t), left = weekly(k) ? 0 : dn(k.start) - dn(t); return `<button class="tx" data-act="kedit" data-id="${k.id}" ${iso ? `data-d="${iso}"` : ''}><span class="ic">${esc(emo(k.type))}</span><span class="m"><div class="t1">${esc(keyTitle(k))}</div><div class="t2">${esc([secret(k) ? '' : whoText(k.who), iso ? hoursText(k) || (secret(k) ? 'Tap to see' : typeName(k.type)) : rangeText(k)].filter(Boolean).join(' · '))}</div></span>${iso ? '' : on ? `<span class="cd now"><b>${!weekly(k) && k.end && k.end > t ? 'Now' : 'Today'}</b></span>` : left > 0 ? cd(left) : ''}</button>`; };
-const meetRow = m => { const left = dn(m.date) - dn(today()); return `<button class="tx" data-act="mopen" data-id="${m.id}"><span class="ic">${esc(emo(m.kind || 'meet'))}</span><span class="m"><div class="t1">${esc(m.title)}</div><div class="t2">${esc([shortDate(m.date), m.place, m.note].filter(Boolean).join(' · '))}</div></span>${left > 0 ? cd(left) : ''}</button>`; };
+const meetRow = m => { const left = dn(m.date) - dn(today()); return `<button class="tx" data-act="mopen" data-id="${m.id}"><span class="ic">${esc(emo(m.kind || 'meet'))}</span><span class="m"><div class="t1">${esc(m.title)}</div><div class="t2">${esc([shortDate(m.date), m.place, m.note].filter(Boolean).join(' · '))}</div></span>${left >= 0 ? cd(left) : ''}</button>`; };
 /* a gentle heads-up when you plan something on a day that's already taken */
 const clash = iso => validDate(iso) && iso >= today() ? keysOn(iso).map(k => secret(k) ? `something private (${rangeText(k)})` : `${whoText(k.who)}: ${k.title} (${rangeText(k)})`).join('; ') : '';
 const showClash = (id, iso) => { const e = $('#' + id); if (e) { const c = clash(iso); e.hidden = !c; e.textContent = c ? `Heads-up, that day has ${c}` : ''; } };
@@ -960,7 +960,7 @@ function openRecap(per) {
    ${R.F.length ? `<div class="facts2">${R.F.slice(0, R.yr ? 10 : 6).map(f => `<div><span>${esc(f.e)}</span><b>${esc(f.big)}</b><small>${esc(f.sub)}</small></div>`).join('')}</div>` : ''}
    ${R.yr ? `<div class="card"><h3>Month by month</h3><div class="mbars">${Array.from({ length: 12 }, (_, i) => { const n = R.L.filter(d => +d.date.slice(5, 7) === i + 1).length; return `<div aria-label="${MONTH[i]}: ${pl(n, 'date')}"><small>${n || ''}</small><i style="height:${n ? Math.max(6, n / mx * 80) : 2}px"></i><span>${MON[i][0]}</span></div>`; }).join('')}</div></div>` : ''}
    ${(n => n ? `<p class="hint" style="margin-top:14px">${n === 1 ? '1 thing isn’t tagged yet, so it isn’t' : `${n} things aren’t tagged yet, so they aren’t`} counted by type. <button class="link" style="padding:0" data-act="tagall">Tag ${n === 1 ? 'it' : 'them'}</button></p>` : '')(untagged().filter(o => o.d.date.startsWith(per)).length)}
-   ${R.kinds.length > 1 ? `<div class="card"><h3>What we got up to</h3>${R.kinds.slice(0, 6).map(k => `<div class="gap k"><span>${esc(k.e)} ${esc(k.l)}</span><div><i style="width:${Math.round(k.n / Math.max(...R.kinds.map(x => x.n)) * 100)}%"></i></div><b>${k.n}</b></div>`).join('')}</div>` : ''}
+   ${R.kinds.length > 1 ? `<div class="card"><h3>What we got up to</h3>${R.kinds.map(k => `<div class="gap k"><span>${esc(k.e)} ${esc(k.l)}</span><div><i style="width:${Math.round(k.n / Math.max(...R.kinds.map(x => x.n)) * 100)}%"></i></div><b>${k.n}</b></div>`).join('')}</div>` : ''}
    ${R.yr ? '' : `<div class="dh">Everything we did</div><div class="card list">${R.L.map(dateRow).join('')}</div>`}`);
 }
 function vRecaps() {
@@ -1261,7 +1261,10 @@ const A = {
   backup: () => { if (DEMO) return openBackup(); swap(openBackup); }, bgo: () => { const a = $('#b-pw').value, b = $('#b-pw2').value; if (a.length < 8) return setErr('Use at least 8 characters.'); if (a !== b) return setErr('Those don’t match.'); makeBackup(a); }, bopen: async () => { if (await ask('Save without a password?', 'Anyone who gets the file can read your notes and see your photos.', 'Save without a password')) makeBackup(''); }, restore: doRestore, drive: () => { if (DEMO) return openDrive(); swap(openDrive); }, dvnext: drvNext, dvjoin: drvJoin, dvnow: () => { if (!drvHasData()) return toast('Nothing to back up yet'); drvBackup(true); }, dvlist: drvList, dvget: el => drvRestore(el.dataset.v), dvoff: async () => { if (!await ask('Disconnect Google Drive?', 'Daily backups will stop. The copies already in your Drive stay there. To reconnect, you’ll need the script link and your backup password.', 'Disconnect', true)) return; DRV = null; await Store.write([], ['drive']); drawDrive(); render(); },
   erase: async () => { if (!await ask('Erase everything?', 'All your dates, meet-ups, events, photos, check-ins, plans, notes, cycle history, moodboard, wishlist and ideas on this phone will be deleted. Make a backup first if you might want them.', 'Erase everything', true)) return; await wipe(false); closeAll(); go('home'); after(() => openSetup(true)); }
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled || lockOpen) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); Promise.resolve(f(el)).catch(err => { console.error(err); }); } });
+const saving = new Set();
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled || lockOpen) return; const act = el.dataset.act, f = A[act]; if (!f) return; e.preventDefault();
+  const ov = el.closest('.ov'); if ((ov && ov._closing) || saving.has(act)) return; // a second tap on something already saving or closing
+  if (/save$/.test(act)) saving.add(act); (async () => f(el))().catch(err => { console.error(err); }).finally(() => saving.delete(act)); });
 document.addEventListener('focusin', e => { if (!e.target.closest('.sug')) closeSug(); if (e.target.matches(PLACEIN)) showSug(e.target); });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.sug') && !e.target.matches(PLACEIN)) setTimeout(closeSug, 250); });
 document.addEventListener('input', e => { const x = e.target; if (x.matches(PLACEIN)) setTimeout(() => { if (x.isConnected && document.activeElement === x) showSug(x); }); if (x.classList.contains('emoji') && !e.isComposing) { const v = oneEmoji(x.value); if (v && v !== x.value) x.value = v; } if (x.dataset.ds && DF) DF.stops[+x.dataset.i][x.dataset.ds] = x.value; if (x.dataset.ps && PF) { const st = PF.steps[+x.dataset.i]; st[x.dataset.ps] = x.dataset.ps === 'cost' ? readCost(x.value) : x.value; if (x.dataset.ps === 'title') delete st.ideaId; drawCost(); } if (x.id === 'm-title' && MF && MF.auto) setMeetKind(autoKind(x.value)); if (x.id === 'a-q') { UI.aq = x.value; const q = x.value.trim().toLowerCase(); $('#a-list').innerHTML = aboutList(S.about.filter(a => (a.label + ' ' + a.value).toLowerCase().includes(q))); } if (e.target.id === 'w-price') wHint(); if (e.target.id === 'cs-c') { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 365 && lastCheck()) $('#cs-next').value = addDays(lastCheck(), n); } });
