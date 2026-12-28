@@ -1,6 +1,6 @@
 // 자기 offline cache. Bump VERSION whenever you upload new files.
 const PREFIX = 'chagi-';
-const VERSION = PREFIX + 'v24';
+const VERSION = PREFIX + 'v25';
 const ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon-2.png'];
 
 self.addEventListener('install', e => {
