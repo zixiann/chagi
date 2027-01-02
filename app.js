@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '32'; // keep the same number as VERSION in sw.js
+const APP_VERSION = '33'; // keep the same number as VERSION in sw.js
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -338,8 +338,8 @@ function viewAuto(id) { // the ones counted from your first day
 }
 function openEvent(id, mile) {
   const ev = id ? byId(S.days, id) : mile ? { name: '', emoji: '💗', date: '', rep: 'year', kind: '', home: true } : { name: '', emoji: '🎂', date: '', rep: 'year', kind: 'bday' }; if (!ev) return; EF = { id, rep: ev.rep, kind: ev.kind || '' };
-  openSheet(head(id ? 'Edit important date' : mile ? 'Add a milestone' : 'Add an important date') + `${mile ? `<div class="chips">${MILES.map((m, i) => `<button class="chip" data-act="milepick" data-i="${i}">${m[0]} ${esc(m[1])}</button>`).join('')}</div>` : ''}<label class="f" for="e-name">What is it?</label><div class="row-e"><input class="in emoji" id="e-emoji" value="${esc(ev.emoji)}" aria-label="Emoji"><input class="in" id="e-name" value="${esc(ev.name)}" placeholder="e.g. ${esc(pos(partner()))} birthday" autocomplete="off"></div>
-   <div class="chips" style="margin-top:10px">${EMO.map(e => `<button class="chip" style="padding:9px 11px" data-act="evemo" data-v="${e}">${e}</button>`).join('')}</div>
+  openSheet(head(id ? 'Edit important date' : mile ? 'Add a milestone' : 'Add an important date') + `${mile ? `<div class="f">What is it?</div><div class="chips">${MILES.map((m, i) => `<button class="chip" data-act="milepick" data-i="${i}">${m[0]} ${esc(m[1])}</button>`).join('')}<button class="chip" data-act="milepick" data-i="-1">✏️ Something else</button></div><div id="e-nw" hidden><label class="f" for="e-name" id="e-nl">Name</label>` : '<label class="f" for="e-name">What is it?</label>'}<div class="row-e"><input class="in emoji" id="e-emoji" value="${esc(ev.emoji)}" aria-label="Emoji"><input class="in" id="e-name" value="${esc(ev.name)}" placeholder="e.g. ${mile ? 'First concert together' : `${esc(pos(partner()))} birthday`}" autocomplete="off"></div>
+   <div class="chips" id="e-emos" style="margin-top:10px">${EMO.map(e => `<button class="chip" style="padding:9px 11px" data-act="evemo" data-v="${e}">${e}</button>`).join('')}</div>${mile ? '</div>' : ''}
    <label class="f" for="e-date">Date</label><input class="in" type="date" id="e-date" value="${ev.date}"><p class="hint" id="e-hint"></p>
    <div class="f">Repeats</div><div class="seg" id="e-rep">${[['year', 'Every year'], ['month', 'Every month'], ['none', 'One time']].map(([k, l]) => `<button class="${ev.rep === k ? 'on' : ''}" data-act="evrep" data-v="${k}">${l}</button>`).join('')}</div>
    <label class="tog" id="e-bd"><input type="checkbox" id="e-bday" ${ev.kind === 'bday' ? 'checked' : ''}> It’s a birthday (shows the age)</label><label class="tog" id="e-gw"><input type="checkbox" id="e-gift"> Remind me to find a gift</label>
@@ -348,7 +348,7 @@ function openEvent(id, mile) {
 }
 function evHint() { const h = $('#e-hint'); if (!h) return; $('#e-bd').hidden = $('#e-gw').hidden = EF.rep !== 'year'; $('#e-hw').hidden = !$('#e-home').checked; $('#e-ww').hidden = EF.rep === 'year' && $('#e-bday').checked; $('#e-gift').checked = EF.gift ?? giftGuess(val('e-name'), $('#e-bday').checked ? 'bday' : ''); h.textContent = EF.rep === 'none' ? 'Counts down to a day ahead, or up from a day in the past.' : 'Use the original date, with its year, so 자기 can count how many.'; }
 async function saveEvent() {
-  const name = val('e-name'), date = val('e-date'); if (!name) return setErr('Give it a name.'); if (!validDate(date)) return setErr('Pick a date.');
+  const name = val('e-name'), date = val('e-date'); if (!name) return setErr($('#e-nw') && $('#e-nw').hidden ? 'Pick what it is.' : 'Give it a name.'); if (!validDate(date)) return setErr('Pick a date.');
   const data = { name, emoji: oneEmoji(val('e-emoji')) || '💗', date, rep: EF.rep, kind: EF.rep === 'year' && $('#e-bday').checked ? 'bday' : '', gift: EF.gift, home: $('#e-home').checked, word: val('e-word') }, key = EF.id || uid();
   if (EF.id) Object.assign(byId(S.days, key), data); else S.days.push({ id: key, ...data }); if (data.home && $('#e-main').checked) S.settings.main = key; else if (S.settings.main === key) S.settings.main = ''; await save('days', 'settings'); closeAll(); render(); toast('Saved');
 }
@@ -1478,7 +1478,7 @@ const A = {
   tab: el => go(el.dataset.tab, el.dataset.tab === 'cal' && UI.tab !== 'cal' ? { mk: curMonth() } : el.dataset.tab === 'home' && UI.tab === 'home' ? { ht: 'ov' } : { list: '', aq: '' }), hometab: el => { UI.ht = el.dataset.v; render(); }, close: el => tryClose(el.closest('.ov')), settings: openSettings, golist: el => el.dataset.v === 'pins' ? openPins() : go('lists', { list: el.dataset.v }), gomonth: el => go('cal', { mk: el.dataset.v }),
   setup2: () => swap(() => openSetup()), cal: el => { const { v, id } = el.dataset, ov = el.closest('.ov'); if (ov && ov._dirty) return toast('Save your changes first'); openCal(v, id); }, calgo: calGo,
   setup: () => { closeAll(); openSetup(); }, ssave: saveSetup, snooze: async () => { S.settings.snooze = Date.now(); await save('settings'); render(); },
-  mileadd: () => openEvent(null, true), milepick: el => { const [e, n, w, g] = MILES[+el.dataset.i]; $('#e-emoji').value = e; $('#e-name').value = n; $('#e-word').value = w; EF.gift = g; $('#e-bday').checked = false; $$('[data-act=milepick]').forEach(b => b.classList.toggle('on', b === el)); EF.rep = 'year'; seg('#e-rep', $('#e-rep [data-v=year]')); evHint(); dirty(); },
+  mileadd: () => openEvent(null, true), milepick: el => { const own = el.dataset.i === '-1', [e, n, w, g] = own ? ['💗', '', '', false] : MILES[+el.dataset.i]; $('#e-nw').hidden = false; $('#e-emos').hidden = !own; $('#e-nl').textContent = own ? 'Name' : 'Name (change it if you like)'; $('#e-emoji').value = e; $('#e-name').value = n; $('#e-word').value = w; EF.gift = g; $('#e-bday').checked = false; $$('[data-act=milepick]').forEach(b => b.classList.toggle('on', b === el)); EF.rep = 'year'; seg('#e-rep', $('#e-rep [data-v=year]')); evHint(); dirty(); },
   evadd: () => openEvent(), evedit: el => openEvent(el.dataset.id), evauto: el => viewAuto(el.dataset.id), evsave: saveEvent, evemo: el => { $('#e-emoji').value = el.dataset.v; dirty(); }, evrep: el => { EF.rep = el.dataset.v; seg('#e-rep', el); evHint(); dirty(); },
   evdel: async el => { if (!await ask('Delete this date?', 'It will stop counting.', 'Delete', true)) return; S.days = S.days.filter(d => d.id !== el.dataset.id); if (S.settings.main === el.dataset.id) S.settings.main = ''; await save('days', 'settings'); closeAll(); render(); },
   mon: el => { UI.mk = shiftMonth(UI.mk, +el.dataset.n); render(); }, monnow: () => { UI.mk = curMonth(); render(); }, day: el => openDay(el.dataset.d), dayadd: el => { const d = el.dataset.d; swap(() => openAdd(d)); },
